@@ -11,6 +11,7 @@ set -euo pipefail
 #   - X must number its keys as today's keyboards do ("evdev"), or a page sees another key for the arrows, Home and
 #     Delete;
 #   - the desk user must be able to read every settings file, or a browser ignores its policies and says nothing;
+#   - the desktop or browser must run in the home folder, where the terminals and file dialogs it opens then start;
 #   - lib/check-agent-runtime.sh must pass, as the desk user;
 #   - the image's own check.sh must pass, if it has one, in a second container.
 #
@@ -96,7 +97,7 @@ main() {
 }
 
 check_app() {
-    local app="$1" programs="$2" image desk first last own colours keys unreadable
+    local app="$1" programs="$2" image desk first last own colours keys unreadable session folder
     image="$REGISTRY/$app:$TAG"
     desk=$(docker create --pull never --label "$RUN_LABEL" --shm-size 1g "$image")
     docker cp -q "$programs/." "$desk:/opt/uremot"
@@ -123,6 +124,15 @@ check_app() {
         done')
     if [ -n "$unreadable" ]; then
         printf 'The desk user cannot read:\n%s\n' "$unreadable"
+        return 1
+    fi
+    session=$(docker exec "$desk" sh -c '
+        name=$(sed -n "s/^\[program:\(.*\)\]$/\1/p" "$(ls /etc/uremot/supervisord/*.conf |
+            grep -E "/(uremot-os|xfce|kde|chromium|firefox)\.conf$")")
+        supervisorctl -c /etc/uremot/supervisord.conf pid "$name"')
+    folder=$(docker exec --user uremot "$desk" readlink "/proc/$session/cwd")
+    if [ "$folder" != /home/uremot ]; then
+        echo "The desktop or browser runs in $folder, not in the home folder"
         return 1
     fi
     docker exec -i --user uremot "$desk" /bin/sh -s -- "$CLIENT_VERSION" <"$LIB/check-agent-runtime.sh"
