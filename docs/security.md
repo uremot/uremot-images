@@ -16,8 +16,8 @@ would be root at the next start, also on an image without `sudo`. So:
 
 ## Keys and passwords
 
-The images hold none, and no account has a password. `git` on the desktops asks Uremot for a credential each time it needs one, and other programs take
-theirs with `uremot var`. When you take the access away, the next use fails.
+The images hold none, and no account has a password. `git` on the desktops asks Uremot for a credential each time it
+needs one, and other programs take theirs with `uremot var`. When you take the access away, the next use fails.
 [Connections](https://uremot.com/docs/connections) and [variables](https://uremot.com/docs/variables) say how.
 
 ## The browsers
