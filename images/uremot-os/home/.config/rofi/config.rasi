@@ -1,0 +1,145 @@
+/* The launcher. Typing a name and pressing Enter is the safest way for a model to open a program: no icon to find and
+   nothing to scroll. Square, because nothing here could make a round corner transparent. */
+
+configuration {
+    modes: "drun,run,window";
+    show-icons: true;
+    icon-theme: "Papirus-Dark";
+    /* the name, then the generic name small and dimmed, on one line: `[...]`
+       drops the span for an entry without one, and rofi 1.7.5 ignores the
+       brackets when a newline is inside them, so a two-line row cannot be
+       made optional */
+    drun-display-format: "{name}[  <span size='small' alpha='60%'>{generic}</span>]";
+    display-drun: "Apps";
+    display-run: "Run";
+    display-window: "Windows";
+    kb-cancel: "Escape";
+}
+
+/* Clears rofi's built-in theme. Without this the stock light theme loads first
+   and wins, and everything below is decoration on a cream popup. */
+@theme "/dev/null"
+
+* {
+    bg:      #0e1112;
+    card:    #151d20;
+    line:    #3a474d;
+    tint:    #1a5866;
+    fg:      #e4e8ea;
+    muted:   #7d888e;
+    accent:  #00b8db;
+
+    background-color: transparent;
+    text-color: @fg;
+    font: "Geist 15";
+}
+
+/* A fifth of the way down, where a desktop's launcher sits */
+window {
+    location: north;
+    anchor: north;
+    y-offset: 20%;
+    width: 720px;
+    background-color: @card;
+    border: 1px;
+    border-color: @line;
+    padding: 0px;
+}
+
+mainbox {
+    children: [ inputbar, listview, footer ];
+}
+
+inputbar {
+    padding: 18px 20px;
+    spacing: 14px;
+    border: 0px 0px 1px 0px;
+    border-color: @line;
+    children: [ textbox-search, entry ];
+}
+
+/* Lucide's search (U+E151) */
+textbox-search {
+    expand: false;
+    str: "";
+    font: "lucide 20";
+    text-color: @muted;
+    vertical-align: 0.5;
+}
+
+entry {
+    font: "Geist 19";
+    placeholder: "Search apps";
+    placeholder-color: @muted;
+    cursor-color: @accent;
+    vertical-align: 0.5;
+}
+
+/* `dynamic` with no fixed height, so the card is exactly as tall as the
+   results: a fixed box is mostly empty space that occludes what is behind it,
+   and it gives a model no way to tell where the list ends. */
+listview {
+    lines: 7;
+    dynamic: true;
+    fixed-height: false;
+    scrollbar: false;
+    padding: 8px;
+    spacing: 2px;
+}
+
+element {
+    padding: 9px 12px;
+    spacing: 14px;
+    border-radius: 10px;
+}
+
+element selected {
+    background-color: @tint;
+}
+
+element-icon {
+    size: 30px;
+    vertical-align: 0.5;
+}
+
+/* The row's text lives in a child widget that does not inherit the row's colour
+   on its own, so the selected row comes out washed rather than inverted. */
+element-text {
+    background-color: transparent;
+    text-color: inherit;
+    vertical-align: 0.5;
+    markup: true;
+}
+
+/* The modes and the keys, quiet, under the list */
+footer {
+    expand: false;
+    orientation: horizontal;
+    padding: 10px 20px;
+    spacing: 18px;
+    border: 1px 0px 0px 0px;
+    border-color: @line;
+    children: [ mode-switcher, textbox-keys ];
+}
+
+mode-switcher {
+    expand: false;
+    spacing: 18px;
+}
+
+button {
+    expand: false;
+    font: "Geist 12";
+    text-color: @muted;
+}
+
+button selected {
+    text-color: @fg;
+}
+
+textbox-keys {
+    str: "↑↓ to move · Enter to open · Esc to close";
+    font: "Geist 12";
+    text-color: @muted;
+    horizontal-align: 1;
+}

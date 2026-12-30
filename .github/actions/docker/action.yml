@@ -1,0 +1,12 @@
+# GitHub's machines still use Docker's older image store, which needs 6 GB of memory to save one desktop. The newer one
+# needs more disk instead, so toolchains that no image uses go first.
+name: Prepare Docker
+description: Make room, and use Docker's newer image store
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo rm -rf /usr/local/lib/android /usr/local/.ghcup /opt/ghc /usr/share/swift
+        echo '{"features": {"containerd-snapshotter": true}}' | sudo tee /etc/docker/daemon.json
+        sudo systemctl restart docker

@@ -1,0 +1,4 @@
+# The desk user has no password, so nobody could unlock the screen
+[Daemon]
+Autolock=false
+LockOnResume=false

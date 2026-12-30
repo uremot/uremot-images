@@ -1,0 +1,24 @@
+#!/bin/sh
+# Prefer a derived image's own CLI and its trust anchor before fetching one.
+provider_name=${0##*/}
+provider_search=${PATH-}
+while [ -n "$provider_search" ]; do
+    case "$provider_search" in
+        *:*) provider_directory=${provider_search%%:*}; provider_search=${provider_search#*:} ;;
+        *) provider_directory=$provider_search; provider_search= ;;
+    esac
+    # A repository-relative PATH entry must not capture the provider's credential.
+    case "$provider_directory" in
+        /*)
+            provider_candidate=$provider_directory/$provider_name
+            # Same inode skips symlinks, hard links and alternative spellings of this shim.
+            # shellcheck disable=SC3013 # -ef works in dash, which is /bin/sh here
+            if [ -f "$provider_candidate" ] && [ -x "$provider_candidate" ] &&
+                ! [ "$provider_candidate" -ef "$0" ] &&
+                ! /usr/bin/cmp -s "$provider_candidate" "$0"; then
+                exec "$provider_candidate" "$@"
+            fi
+            ;;
+    esac
+done
+exec uremot tool "$provider_name" "$@"

@@ -1,0 +1,32 @@
+#!/bin/bash
+# Removes the X lock and socket that a killed desk left in /tmp. Xorg refuses to start when the process id in the lock is
+# in use again, which is likely: ids start low after a restart.
+#
+# It runs as root in a folder the desk user can write. So it removes two names only, never through a symlink. It never
+# stops the desk from starting.
+#
+#   clear-x-display [DISPLAY [DIR]]    DISPLAY as :N or :N.S, default $DISPLAY; DIR in place of /tmp, for the tests
+#                                      only (an argument, not a variable: root inherits the image's environment)
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin  # root's own directories only
+export PATH
+display=${1:-${DISPLAY:-}}
+tmp=${2:-/tmp}
+refuse() {
+    echo "clear-x-display: $1; left as it is" >&2
+    exit 0
+}
+[[ $display =~ ^:([0-9]+)(\.[0-9]+)?$ ]] || refuse "display '$display' is no :N or :N.S"
+n=${BASH_REMATCH[1]}
+[ -d "$tmp" ] && [ ! -L "$tmp" ] || refuse "$tmp is no directory"
+cd -P -- "$tmp" || refuse "$tmp can't be entered"
+# A directory under the lock's name isn't the last boot's lock: leave it for Xorg to report.
+if [ -L ".X$n-lock" ] || [ ! -d ".X$n-lock" ]; then
+    rm -f -- ".X$n-lock" || echo "clear-x-display: .X$n-lock not removed" >&2
+fi
+if [ -d .X11-unix ] && [ ! -L .X11-unix ]; then
+    cd -P -- .X11-unix || refuse ".X11-unix can't be entered"
+    if [ -L "X$n" ] || [ ! -d "X$n" ]; then
+        rm -f -- "X$n" || echo "clear-x-display: .X11-unix/X$n not removed" >&2
+    fi
+fi
+exit 0

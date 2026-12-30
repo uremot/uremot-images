@@ -1,0 +1,8 @@
+# Git settings of UremotOS, XFCE and KDE. git asks Uremot for a credential each time it needs one, for the one repository
+# it talks to. Nothing is stored in the image or on the desk. A public repository never asks. There is no ssh key here,
+# so use https.
+[credential]
+	helper = !uremot var git
+	useHttpPath = true
+[init]
+	defaultBranch = main

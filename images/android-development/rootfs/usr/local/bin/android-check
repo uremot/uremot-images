@@ -1,0 +1,110 @@
+#!/usr/bin/python3
+"""Run a smoke test in a fresh, headless APKSim session. Use test data only."""
+import argparse
+import itertools
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+
+class Session:
+    """Talk to the bundled APKSim stdio MCP server using its handshake protocol."""
+
+    def __init__(self, process):
+        self.process = process
+        self.sequence = itertools.count(1)
+        self.request("initialize", {
+            "protocolVersion": "2025-11-25",
+            "clientInfo": {"name": "android-check", "version": "1"},
+            "capabilities": {},
+        })
+        self.send({"method": "notifications/initialized"})
+
+    def send(self, message):
+        self.process.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+        self.process.stdin.flush()
+
+    def request(self, method, params):
+        serial = next(self.sequence)
+        self.send({"id": serial, "method": method, "params": params})
+        for line in self.process.stdout:
+            reply = json.loads(line)
+            if reply.get("id") != serial:
+                continue
+            if "error" in reply:
+                raise RuntimeError(reply["error"])
+            return reply["result"]
+        raise RuntimeError("APKSim ended or timed out before replying.")
+
+    def tool(self, name, **args):
+        result = self.request("tools/call", {"name": name, "arguments": args})
+        text = "\n".join(part["text"] for part in result["content"] if part["type"] == "text")
+        if result.get("isError"):
+            raise RuntimeError(text)
+        return text
+
+    def run(self, apk, steps):
+        print(self.tool("launch", apk=str(apk), fresh=True))
+        try:
+            for action, value in steps:
+                if action == "expect":
+                    self.expect(value)
+                elif action in ("recreate", "process-death"):
+                    print(self.tool("device", setting=action))
+                elif action in ("nodes", "back"):
+                    print(self.tool(action))
+                else:
+                    print(self.tool(action, text=value))
+        finally:
+            if self.process.poll() is None:
+                self.tool("quit")
+
+    def expect(self, text):
+        # Match a complete displayed label, never a substring, hint or activity name.
+        label = json.dumps(text, ensure_ascii=False)
+        deadline = time.monotonic() + 5
+        while True:
+            nodes = self.tool("nodes")
+            if any(row.partition(" ")[2].startswith(label) for row in nodes.splitlines()[1:]):
+                print("Found", text)
+                return
+            if time.monotonic() >= deadline:
+                raise RuntimeError(f"Expected {label}. Current screen:\n{nodes}")
+            time.sleep(0.2)
+
+
+def step(token):
+    action, sep, value = token.partition(":")
+    if (action in ("tap", "expect", "type") and value) or (
+        action in ("nodes", "back", "recreate", "process-death") and not sep
+    ):
+        return action, value
+    raise argparse.ArgumentTypeError("Use tap:LABEL, type:VALUE, expect:TEXT, nodes, back, recreate or process-death")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path, help="Trusted APK file")
+    parser.add_argument("steps", type=step, nargs="*",
+                        help="tap:LABEL, type:VALUE, expect:TEXT, nodes, back, recreate or process-death")
+    args = parser.parse_args()
+    if args.apk.suffix.lower() != ".apk" or not args.apk.is_file():
+        parser.error("Specify an existing APK.")
+    # A private temporary directory keeps this APK out of the browser catalog.
+    with tempfile.TemporaryDirectory() as tmp:
+        apk = Path(tmp) / "check.apk"
+        shutil.copyfile(args.apk, apk)
+        command = ["timeout", "-k", "5", "180", "apksim", "mcp", "--apps", tmp, "--max", "1"]
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:
+            Session(process).run(apk, args.steps)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, RuntimeError, OSError, KeyError) as error:
+        sys.exit(str(error))

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Android Development
+Comment=Preview an APK, set up the Android SDK or create a Compose project
+Keywords=APKSim;Gradle;Kotlin;Android;Compose;
+Exec=/usr/bin/alacritty -t "Android Development" -e /usr/local/bin/android-start
+Icon=applications-development
+Terminal=false
+Categories=Development;

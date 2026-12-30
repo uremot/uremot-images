@@ -1,0 +1,23 @@
+#!/bin/bash -e
+# Empties the session's runtime directory before the desk starts. A desk that restarts in place keeps its /tmp, and a
+# socket left there stops a new program that gets the same process id from making its own.
+#
+# It runs as root in a folder the desk user can write. So it takes one name only, /tmp/runtime-<name>, follows no
+# symlink, enters the folder first and then empties the folder it is in. Anything else is left as it is, and the desk
+# starts.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin  # root's own directories only
+export PATH
+dir=${1:-${XDG_RUNTIME_DIR:-}}
+refuse() {
+    echo "clear-runtime-dir: $dir $1; left as it is" >&2
+    exit 0
+}
+# no slash in the name: no `..`, no deeper path, no trailing slash that walks through a symlink
+[[ $dir =~ ^/tmp/runtime-[A-Za-z0-9._-]+$ ]] || refuse "is no /tmp/runtime-<name> directory"
+[ ! -L /tmp ] && [ ! -L "$dir" ] || refuse "is reached through a symlink"
+[ -d "$dir" ] || exit 0
+[ "$(realpath -e -- "$dir")" = "$dir" ] || refuse "is not its own canonical path"
+cd -P -- "$dir"
+# pinned: from here the directory entered is emptied, whatever the path names later
+[ "$(pwd -P)" = "$dir" ] || refuse "moved while it was entered"
+find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +

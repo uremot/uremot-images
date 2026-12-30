@@ -1,0 +1,8 @@
+#!/bin/sh
+export EGL_PLATFORM=surfaceless
+export LD_LIBRARY_PATH="/opt/apksim/codecs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# These upstream tools resolve their launcher relative to argv[0].
+case "${0##*/}" in
+    instrument.py|snapshot.py|drive.py) exec /usr/bin/python3 "/opt/apksim/scripts/${0##*/}" "$@" ;;
+    *) exec /opt/apksim/apksim "$@" ;;
+esac

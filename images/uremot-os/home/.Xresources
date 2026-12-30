@@ -1,0 +1,18 @@
+! Font rendering for a stream, not for a monitor.
+!
+! Xft.rgba: none is the important line. Subpixel (RGB) antialiasing paints a
+! colour fringe on every glyph edge; H.264 then subsamples chroma 4:2:0 and
+! smears those fringes across the neighbouring pixel. Grayscale antialiasing has
+! no fringes to smear, so text survives the encoder intact.
+
+Xft.antialias:  1
+Xft.hinting:    1
+Xft.hintstyle:  hintslight
+Xft.rgba:       none
+Xft.lcdfilter:  lcdnone
+Xft.dpi:        96
+
+! A remote pointer is latency-bound: the cursor is the one thing the viewer
+! tracks continuously, and a 16px arrow is hard to follow across a lagged link.
+Xcursor.theme:  Adwaita
+Xcursor.size:   32

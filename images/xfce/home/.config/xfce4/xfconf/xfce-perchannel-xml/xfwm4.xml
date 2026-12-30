@@ -1,0 +1,9 @@
+<?xml version="1.1" encoding="UTF-8"?>
+<!-- Window titles in Geist; the Default theme takes its colours from the GTK theme, so it is dark with it. -->
+<channel name="xfwm4" version="1.0">
+  <property name="general" type="empty">
+    <property name="theme" type="string" value="Default"/>
+    <property name="title_font" type="string" value="Geist SemiBold 10"/>
+    <property name="workspace_count" type="int" value="1"/>
+  </property>
+</channel>

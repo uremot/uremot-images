@@ -1,0 +1,31 @@
+{
+  "policies": {
+    "Homepage": { "URL": "about:blank", "StartPage": "homepage" },
+    "FirefoxHome": {
+      "Search": false,
+      "TopSites": false,
+      "SponsoredTopSites": false,
+      "Highlights": false,
+      "Stories": false,
+      "SponsoredStories": false
+    },
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "UserMessaging": {
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "UrlbarInterventions": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false
+    },
+    "DontCheckDefaultBrowser": true,
+    "DisableProfileImport": true,
+    "NoDefaultBookmarks": true,
+    "DisplayBookmarksToolbar": "never",
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisableAppUpdate": true,
+    "DisableSystemAddonUpdate": true,
+    "DisableRemoteImprovements": true
+  }
+}

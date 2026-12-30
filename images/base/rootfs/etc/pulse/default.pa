@@ -1,0 +1,16 @@
+# A failed line must not stop the ones after it: module-always-sink still gives programs a sink then.
+.nofail
+
+# What programs play. Its monitor is what we stream.
+load-module module-null-sink sink_name=audio_output rate=48000 sink_properties="device.description='Speaker'"
+set-default-sink audio_output
+
+# We play the person's voice into this sink, and programs record it from the source.
+load-module module-null-sink sink_name=audio_input rate=48000 sink_properties="device.description='Microphone input'"
+load-module module-remap-source source_name=microphone master=audio_input.monitor
+update-source-proplist microphone device.description="Microphone"
+set-default-source microphone
+
+load-module module-always-sink
+
+load-module module-native-protocol-unix socket=/tmp/pulseaudio.socket auth-anonymous=1

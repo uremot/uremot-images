@@ -1,0 +1,220 @@
+#!/usr/bin/python3
+"""Helpers for trusted Android projects and APKs on a Uremot desk."""
+import argparse
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import urllib.parse
+import zipfile
+
+
+HOME = Path.home()
+SDK = Path(os.environ.get("ANDROID_HOME", HOME / "Android/Sdk"))
+TEMPLATE = Path("/opt/android/template")
+HOST = "127.0.0.1"
+PORT = 18080
+SAMPLE = "apksim-testapp-0.104.0.apk"
+SAMPLE_SHA256 = "80fcffdd7bb11915b32da6ffd7709b3d1075af70c5db15ff2884eb5c1cc3f2f5"
+SAMPLE_URL = f"https://github.com/aglose/apksim/releases/download/v0.104.0/{SAMPLE}"
+
+
+def main():
+    cmd = Path(sys.argv[0]).name
+    parser = argparse.ArgumentParser(prog=cmd, description=__doc__)
+    parser.add_argument("--json", action="store_true", help="Write one JSON result to stdout")
+    if cmd == "android-new":
+        parser.add_argument("name", help="New project directory, e.g. TripPlanner")
+    elif cmd in ("android-build", "android-run"):
+        parser.add_argument("--module", default="app", help="Application module, e.g. mobile or demo:app")
+        parser.add_argument("--variant", default="debug", help="Debug variant, e.g. freeDebug")
+        if cmd == "android-run":
+            sources = parser.add_mutually_exclusive_group()
+            sources.add_argument("apk", nargs="?", type=Path, help="An APK file. Default builds from this project.")
+            sources.add_argument("--sample", action="store_true", help="Fetch and verify APKSim's sample APK")
+            parser.add_argument("--open", action="store_true", help="Open in Firefox on the desk")
+    elif cmd != "android-doctor":
+        parser.error("Use android-doctor, android-new, android-build or android-run")
+    args = parser.parse_args()
+    try:
+        if cmd == "android-new":
+            result = create(args.name)
+        elif cmd == "android-doctor":
+            result = doctor()
+        elif cmd == "android-build":
+            result = {"status": "built", "apk": str(build(args.module, args.variant))}
+        else:
+            apk = sample() if args.sample else args.apk or build(args.module, args.variant)
+            result = preview(apk.resolve())
+            if args.open:
+                subprocess.Popen(["firefox-esr", result["preview_url"]], start_new_session=True,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError,
+            zipfile.BadZipFile, http.client.HTTPException) as error:
+        result = {"status": "error", "error": str(error)}
+    if args.json:
+        print(json.dumps(result))
+    else:
+        for key, value in result.items():
+            print(f"{key}: {value}", file=sys.stderr if result["status"] == "error" else sys.stdout)
+    return int(result["status"] in ("error", "incomplete"))
+
+
+def create(name):
+    if not re.fullmatch("[A-Za-z][A-Za-z0-9]{0,49}", name):
+        raise ValueError("Choose a name starting with a letter, up to 50 letters and digits.")
+    target = Path.cwd() / name
+    package = "app" + name.lower()
+    try:
+        shutil.copytree(TEMPLATE, target)
+    except FileExistsError as error:
+        raise ValueError(f"{target} already exists. Choose a different name.") from error
+    sources = target / "app/src"
+    for path in (target / "settings.gradle.kts", target / "app/build.gradle.kts",
+                 sources / "main/res/values/strings.xml", *sources.rglob("*.kt")):
+        text = path.read_text().replace("ComposeStarter", name)
+        path.write_text(text.replace("com.example.starter", "com.example." + package))
+    for source in sources.glob("*/java/com/example/starter"):
+        source.rename(source.with_name(package))
+    return {"status": "created", "project": str(target), "next": f"cd {name} && android-run --json"}
+
+
+def doctor():
+    checks = {
+        "jdk": shutil.which("javac"),
+        "java_home": os.getenv("JAVA_HOME"),
+        "sdk": str(SDK),
+        "platforms": sorted(f.parent.name for f in SDK.glob("platforms/*/android.jar") if f.stat().st_size),
+        "build_tools": sorted(f.parent.name for f in SDK.glob("build-tools/*/aapt2") if os.access(f, os.X_OK)),
+        "adb": os.access(SDK / "platform-tools/adb", os.X_OK),
+        "wrapper_here": Path("gradlew").is_file(),
+        "apksim": subprocess.check_output(["apksim", "--version"], text=True, stderr=subprocess.STDOUT).strip(),
+        "apksim_mcp": Path("/opt/apksim/scripts/mcp.py").is_file(),
+    }
+    needs = []
+    try:
+        checks["preview"] = request("GET", "/api/health", timeout=4).strip() == b"ok"
+    except (OSError, ValueError, http.client.HTTPException):
+        checks["preview"] = False
+    if not checks["jdk"]:
+        needs.append("Check JAVA_HOME and PATH.")
+    if not checks["platforms"] or not checks["build_tools"] or not checks["adb"]:
+        needs.append("Run android-setup for source builds. Prebuilt APKs work without the SDK.")
+    if not checks["preview"] or not checks["apksim_mcp"]:
+        needs.append("Check APKSim and the supervised preview service.")
+    return dict(status="incomplete" if needs else "ready", **checks, next=needs)
+
+
+def build(module, variant):
+    module = module.removeprefix(":")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+(:[A-Za-z0-9_-]+)*", module):
+        raise ValueError("Use a module name like app or mobile:app.")
+    if not re.fullmatch("[a-zA-Z0-9_]+", variant) or not variant.lower().endswith("debug"):
+        raise ValueError("Use a debug variant, e.g. freeDebug.")
+    if not Path("gradlew").is_file():
+        raise ValueError("Run from the trusted project's Gradle root or give android-run a prebuilt APK.")
+    if not any(SDK.glob("platforms/*/android.jar")) and not Path("local.properties").is_file():
+        raise ValueError("Install the project's SDK with android-setup before building.")
+    variant = variant[:-len("debug")] + "Debug"
+    task = f":{module}:assemble{variant[0].upper()}{variant[1:]}"
+    wrapper = ["./gradlew"] if os.access("gradlew", os.X_OK) else ["sh", "./gradlew"]
+    # Missing SDK components go through android-setup, even on a desk with license files.
+    subprocess.run([*wrapper, "--console=plain", "-Pandroid.builder.sdkDownload=false", task],
+                   stdout=sys.stderr, check=True)
+    root = (Path(*module.split(":")) / "build/outputs/apk").resolve()
+    return built_apk(root, variant[0].lower() + variant[1:])
+
+
+def built_apk(root, variant):
+    expected = "Expected one APK for this variant. Pass the exact universal or x86_64 APK to android-run."
+    apk = None
+    for meta in root.rglob("output-metadata.json"):
+        match json.loads(meta.read_text()):
+            case {"variantName": str(name)} if name != variant:
+                continue
+            # Count declared outputs first. A split build with a missing file is still a split build.
+            case {"variantName": str(), "elements": [{"outputFile": str(path)}]} if apk is None:
+                apk = (meta.parent / path).resolve()
+            case {"variantName": str(), "elements": list()}:
+                raise ValueError(expected)
+            case _:
+                raise ValueError(f"Invalid APK metadata in {meta}")
+    if apk is None or not apk.is_relative_to(root) or apk.suffix != ".apk" or not apk.is_file():
+        raise ValueError(expected)
+    return apk
+
+
+def sample():
+    # Keep the upstream sample and its dependencies out of the distributed image.
+    path = HOME / "APKs" / SAMPLE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        verify_sample(path)
+    else:
+        with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+            download = Path(tmp) / "download"
+            subprocess.run(["curl", "-q", "--proto", "=https", "--proto-redir", "=https", "--retry", "2",
+                            "--max-time", "180", "-fsSL", SAMPLE_URL, "-o", download], check=True)
+            verify_sample(download)
+            path.hardlink_to(download)
+    return path
+
+
+def verify_sample(path):
+    with path.open("rb") as file:
+        if hashlib.file_digest(file, "sha256").hexdigest() != SAMPLE_SHA256:
+            raise ValueError(f"Unexpected sample checksum at {path}. Inspect the file before retrying.")
+
+
+def request(method, path, body=None, headers=None, timeout=15):
+    # APK uploads stay on this desk, even if the project sets a proxy.
+    conn = http.client.HTTPConnection(HOST, PORT, timeout=timeout)
+    try:
+        conn.request(method, path, body=body, headers=headers or {})
+        response = conn.getresponse()
+        data = response.read()
+        if not 200 <= response.status < 300:
+            raise ValueError(f"Preview service returned HTTP {response.status}. Run android-doctor.")
+        return data
+    except ConnectionRefusedError as error:
+        raise ValueError("Local preview unavailable. Run android-doctor and check the APKSim service.") from error
+    finally:
+        conn.close()
+
+
+def preview(apk):
+    if apk.suffix.lower() != ".apk" or not apk.is_file():
+        raise ValueError("Expected an APK file. For AAB or split builds, produce a universal APK.")
+    with apk.open("rb") as file:
+        size = os.fstat(file.fileno()).st_size
+        if size > 300 * 1024**2:
+            raise ValueError("APK exceeds the 300 MiB preview limit.")
+        with zipfile.ZipFile(file) as archive:
+            names = archive.namelist()
+            if "AndroidManifest.xml" not in names:
+                raise ValueError("APK missing AndroidManifest.xml")
+            abis = {n.split("/")[1] for n in names if n.startswith("lib/") and n.endswith(".so") and n.count("/") == 2}
+            if abis and "x86_64" not in abis:
+                raise ValueError("APK native libraries lack x86_64. Rebuild with x86_64 libraries.")
+        file.seek(0)
+        digest = hashlib.file_digest(file, "sha256").hexdigest()
+        file.seek(0)
+        headers = {"Content-Length": str(size), "Content-Type": "application/octet-stream",
+                   "X-Filename": urllib.parse.quote(apk.name)}
+        uploaded = json.loads(request("POST", "/api/upload?ttl=86400", file, headers, timeout=120))
+    app_id = urllib.parse.quote(uploaded["id"], safe="")
+    app = json.loads(request("GET", "/api/apps/" + app_id))
+    if app.get("state") != "ready" or app.get("sha256") != digest:
+        raise ValueError("Preview failed to verify this build. Do not reuse an older tab.")
+    return {"status": "ready", "apk": str(apk), "sha256": digest,
+            "preview_url": f"http://{HOST}:{PORT}/?embed=1&app={app_id}"}
+
+
+if __name__ == "__main__":
+    sys.exit(main())

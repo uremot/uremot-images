@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Names each i3 workspace after its first window's app: `1 <glyph>`, a Lucide glyph the bar
+draws in its icon font. Polybar draws fonts, not images, so the bar's app marks are monochrome glyphs; the
+titlebars and the launcher carry the coloured app icons. `workspace number N` bindings ignore the name.
+
+Run by i3 at start (exec_always, one at a time through the lock); exits when i3 does."""
+import fcntl
+import os
+import sys
+
+import i3ipc
+
+# window class (lowercased) to Lucide glyph; anything else is a plain window
+GLYPHS = {
+    'alacritty': '\ue181',  # terminal
+    'firefox-esr': '\ue0e8',  # globe
+    'firefox': '\ue0e8',
+    'thunar': '\ue0d7',  # folder
+    'nvim': '\ue206',  # code-xml
+}
+WINDOW = '\ue426'  # app-window
+
+
+def glyph(workspace):
+    leaves = workspace.leaves()
+    if not leaves:
+        return ''
+    return GLYPHS.get((leaves[0].window_class or '').lower(), WINDOW)
+
+
+def rename(i3, _event=None):
+    for workspace in i3.get_tree().workspaces():
+        if workspace.num < 0:
+            continue
+        name = f'{workspace.num} {glyph(workspace)}'.strip()
+        if workspace.name != name:
+            i3.command(f'rename workspace "{workspace.name}" to "{name}"')
+
+
+def main():
+    lock = open(os.path.join(os.environ.get('XDG_RUNTIME_DIR', '/tmp'), 'uremot-workspace-icons.lock'), 'w')
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0  # one is running already
+    i3 = i3ipc.Connection()
+    for event in ('window::new', 'window::close', 'window::move', 'workspace::init'):
+        i3.on(event, rename)
+    rename(i3)
+    i3.main()
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

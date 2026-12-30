@@ -1,0 +1,185 @@
+# UremotOS -- i3
+#
+# Bindings are stock i3 4.24. Deviations are marked NOT STOCK and are only
+# there because this screen is H.264-encoded for a human and JPEG-screenshotted
+# by a model, and because the session lives in a container.
+
+# Alt, not Super: the browser tab and the host OS both eat Super first.
+set $mod Mod1
+set $up l
+set $down k
+set $left j
+set $right semicolon
+
+# Video keeps brightness better than colour, so what must look different differs in luma: $accent is 133, clear of the
+# terminal's blue, cyan and magenta, and the dark colours are 16, 33 and 56. Closer ones melt together in the stream.
+set $bg      #0e1112
+set $surface #1b2326
+set $border  #323a3f
+set $accent  #00b8db
+set $fg      #d8dddf
+# an unfocused titlebar
+set $surface2 #1b2326
+set $muted   #69747a
+set $urgent  #f0b429
+# the focused titlebar, 38 luma levels above $surface; the text on it has a contrast of 5.8:1
+set $tint    #1a5866
+
+# Geist for the desktop, JetBrains Mono for the terminal
+font pango:Geist Medium 11
+title_align center
+
+# Titlebars, because dark windows look the same in a screenshot and the title says which is which. A 2px frame in
+# $accent around a tinted titlebar shows the focus.
+default_border normal 2
+default_floating_border normal 2
+hide_edge_borders none
+
+# Gaps give a vision model unambiguous window boundaries. The outer gap keeps
+# the focus border off the screen edge, where nobody sees it. 16 between
+# windows and 20 at the screen's edge: i3 adds inner to outer there.
+gaps inner 16
+gaps outer 4
+# the floating bar's room: 12px above it, its 40px, 16px below, the inner gap
+# counted in (polybar.ini)
+gaps top 52
+smart_gaps off
+
+# NOT STOCK: a pointer crossing the screen must never change what a click hits.
+focus_follows_mouse no
+mouse_warping none
+focus_on_window_activation focus
+popup_during_fullscreen smart
+
+# The `text` column is the titlebar label, so it is read, not decoration:
+# unfocused is $fg and not $muted because a dim label on an unfocused window is
+# exactly the one a reader is trying to identify. Focus is carried by the filled
+# accent bar and does not need the label dimmed to make its point.
+#                       border   background  text   indicator  child_border
+client.focused          $accent  $tint       $fg    $accent    $accent
+client.focused_inactive $border  $surface2   $fg    $border    $border
+client.unfocused        $border  $surface2   $fg    $border    $border
+client.urgent           $urgent  $urgent     $bg    $urgent    $urgent
+client.background       $bg
+
+exec_always --no-startup-id pkill -x polybar; polybar --reload main
+exec_always --no-startup-id pkill -x dunst; dunst
+# One flat colour and no image: an idle desk costs the video almost nothing.
+exec_always --no-startup-id hsetroot -solid '#0b1417'
+# No compositor, so windows are square. picom made windows flicker on every click, and its backend that doesn't costs
+# half a CPU core with no graphics card.
+# Each workspace named after its first app, for the bar's glyphs
+exec_always --no-startup-id /usr/bin/uremot-os-workspace-icons
+
+# No window at start. Alacritty is started directly and NOT through entrypoint.sh, which runs a program under VirtualGL
+# when there is a graphics card: Alacritty's window would stay blank.
+
+# _MOTIF_WM_HINTS lets a client ask for no decoration. Focus indication is not
+# the client's call here. These override `default_border`, so they have to move
+# with it -- changing only the defaults above leaves every window undecorated
+# and looks like titlebars simply not working.
+for_window [tiling] border normal 2
+for_window [floating] border normal 2
+# The app's own icon beside its title
+for_window [all] title_window_icon padding 4px
+
+# A tiled modal is the one place a tiling WM looks broken, and a stretched
+# dialog is also harder for a model to read.
+for_window [window_role="pop-up"] floating enable
+for_window [window_role="dialog"] floating enable
+for_window [window_type="dialog"] floating enable
+for_window [window_type="menu"] floating enable
+for_window [window_type="splash"] floating enable
+for_window [class="Firefox-esr" window_type="dialog"] floating enable
+
+# help.sh sizes the window to help.txt in columns and rows, capped to the
+# workspace; `move position center` centres it on the workspace, clear of the bar.
+for_window [title="^Help -- keybindings$"] floating enable, move position center
+
+floating_modifier $mod
+tiling_drag modifier titlebar
+
+# Alacritty directly, for the reason above. The browser and the files have buttons in the bar and no key.
+bindsym $mod+Return  exec --no-startup-id /usr/bin/alacritty
+bindsym $mod+d       exec --no-startup-id rofi -show drun
+bindsym $mod+Shift+q kill
+
+# NOT STOCK: slash is unbound upstream.
+bindsym $mod+slash exec --no-startup-id /usr/bin/uremot-os-help
+# NOT STOCK: g is unbound upstream. Opens or closes the AI agent's window. Nothing happens on a desk without one.
+bindsym $mod+g     exec --no-startup-id /usr/local/bin/uremot-agent-window toggle
+# NOT STOCK: Print copies the screen to the clipboard, Shift+Print a region
+# you drag (maim -s); paste it anywhere, a chat included
+bindsym Print       exec --no-startup-id /usr/bin/uremot-os-screenshot
+bindsym Shift+Print exec --no-startup-id /usr/bin/uremot-os-screenshot -s
+
+bindsym $mod+$left  focus left
+bindsym $mod+$down  focus down
+bindsym $mod+$up    focus up
+bindsym $mod+$right focus right
+bindsym $mod+Left  focus left
+bindsym $mod+Down  focus down
+bindsym $mod+Up    focus up
+bindsym $mod+Right focus right
+
+bindsym $mod+Shift+$left  move left
+bindsym $mod+Shift+$down  move down
+bindsym $mod+Shift+$up    move up
+bindsym $mod+Shift+$right move right
+bindsym $mod+Shift+Left  move left
+bindsym $mod+Shift+Down  move down
+bindsym $mod+Shift+Up    move up
+bindsym $mod+Shift+Right move right
+
+bindsym $mod+h split h
+bindsym $mod+v split v
+bindsym $mod+f fullscreen toggle
+bindsym $mod+s layout stacking
+bindsym $mod+w layout tabbed
+bindsym $mod+e layout toggle split
+bindsym $mod+Shift+space floating toggle
+bindsym $mod+space focus mode_toggle
+bindsym $mod+a focus parent
+bindsym $mod+Shift+minus move scratchpad
+bindsym $mod+minus scratchpad show
+
+bindsym $mod+1 workspace number 1
+bindsym $mod+2 workspace number 2
+bindsym $mod+3 workspace number 3
+bindsym $mod+4 workspace number 4
+bindsym $mod+5 workspace number 5
+bindsym $mod+6 workspace number 6
+bindsym $mod+7 workspace number 7
+bindsym $mod+8 workspace number 8
+bindsym $mod+9 workspace number 9
+bindsym $mod+0 workspace number 10
+bindsym $mod+Shift+1 move container to workspace number 1
+bindsym $mod+Shift+2 move container to workspace number 2
+bindsym $mod+Shift+3 move container to workspace number 3
+bindsym $mod+Shift+4 move container to workspace number 4
+bindsym $mod+Shift+5 move container to workspace number 5
+bindsym $mod+Shift+6 move container to workspace number 6
+bindsym $mod+Shift+7 move container to workspace number 7
+bindsym $mod+Shift+8 move container to workspace number 8
+bindsym $mod+Shift+9 move container to workspace number 9
+bindsym $mod+Shift+0 move container to workspace number 10
+
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+r restart
+# NOT STOCK: no $mod+Shift+e. Exiting i3 ends the session with nothing to
+# return to, and the container has no login manager to come back through.
+
+mode "resize" {
+    bindsym $left  resize shrink width 10 px or 10 ppt
+    bindsym $down  resize grow height 10 px or 10 ppt
+    bindsym $up    resize shrink height 10 px or 10 ppt
+    bindsym $right resize grow width 10 px or 10 ppt
+    bindsym Left  resize shrink width 10 px or 10 ppt
+    bindsym Down  resize grow height 10 px or 10 ppt
+    bindsym Up    resize shrink height 10 px or 10 ppt
+    bindsym Right resize grow width 10 px or 10 ppt
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+    bindsym $mod+r mode "default"
+}
+bindsym $mod+r mode "resize"

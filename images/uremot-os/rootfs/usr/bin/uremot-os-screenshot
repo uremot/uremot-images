@@ -1,0 +1,8 @@
+#!/bin/sh
+# The screen, or with -s a region you drag, to the clipboard as a PNG: what Print and Shift+Print run. A cancelled
+# region copies nothing.
+f=$(mktemp --suffix=.png) || exit 1
+trap 'rm -f "$f"' EXIT
+maim "$@" "$f" || exit 0
+xclip -selection clipboard -t image/png -i "$f"
+notify-send -t 2000 'Screenshot copied' 'Paste it anywhere, a chat included' 2>/dev/null || true

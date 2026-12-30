@@ -1,0 +1,33 @@
+  UremotOS
+
+  The modifier is ALT, not Super: your own OS and browser eat Super first.
+  Everything else is stock i3, so what you know from i3 works here.
+
+  LAUNCH
+    Alt + Return          terminal
+    Alt + d               launcher (type a name, press Enter)
+    Alt + g               agent window (open / close)
+    Alt + /               this help
+    Print                 screenshot to the clipboard (Shift + Print: a region)
+    Alt + Shift + q       close the focused window
+
+  MOVE AROUND
+    Alt + j k l ;         focus left / down / up / right
+    Alt + Shift + j k l ; move the focused window
+    Alt + 1..0            go to workspace 1..10
+    Alt + Shift + 1..0    send the focused window to a workspace
+    Alt + a               focus the parent container
+
+  LAYOUT
+    Alt + h               next window opens to the right
+    Alt + v               next window opens below
+    Alt + e               toggle split direction
+    Alt + w               tabbed layout
+    Alt + s               stacked layout
+    Alt + f               fullscreen the focused window
+    Alt + r               resize mode (j k l ; or arrows; Enter exits)
+    Alt + Shift + space   float the focused window
+    Alt + space           focus between tiled and floating
+    Alt + drag            move a window; Alt + right-drag resizes it
+
+  Arrow keys work anywhere j k l ; do. Press q to close this help.

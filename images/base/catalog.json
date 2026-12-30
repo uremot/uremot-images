@@ -1,0 +1,5 @@
+{
+  "kind": "base",
+  "display_name": "Runtime base",
+  "description": "The runtime every first-party App image derives from; not an App to launch."
+}

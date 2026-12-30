@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">ComposeStarter</string>
+    <string name="count">Count %1$d</string>
+    <string name="add">Add one</string>
+    <string name="reset">Reset</string>
+</resources>

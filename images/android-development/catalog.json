@@ -1,0 +1,19 @@
+{
+  "display_name": "Android Development",
+  "description": "Create a Kotlin and Jetpack Compose app, build an existing Gradle project or preview a trusted APK with APKSim. Includes JDK 17 and agent testing tools. Preapprove SDK setup for unattended builds. APK previews need no SDK. Linux x86_64.",
+  "optional_variables": [
+    {
+      "env_key": "ANDROID_SDK_APPROVAL",
+      "name": "android-sdk-approval",
+      "description": "Optional for unattended source builds. Only after an authorized person accepts https://developer.android.com/studio/terms and authorizes installation, set accepted-2026-04-28 or select the saved variable. Leave blank for APK previews or interactive setup."
+    },
+    {
+      "env_key": "GIT_AUTHOR_NAME",
+      "description": "Commit author name; defaults to Uremot Bot."
+    },
+    {
+      "env_key": "GIT_AUTHOR_EMAIL",
+      "description": "Commit author email; defaults to bot@noreply.uremot.com."
+    }
+  ]
+}

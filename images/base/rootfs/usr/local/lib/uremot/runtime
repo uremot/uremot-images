@@ -1,0 +1,24 @@
+#!/bin/sh
+# Prints the path of the `uremot` or `uremot-webrtc` this desk runs. Everything on the desk asks here, so it never mixes
+# two versions.
+#
+#   runtime [uremot | uremot-webrtc] [selected | trial]
+#
+# The desk keeps the versions it took from its machine in root's own folder. The file `selected` names the one it runs,
+# and `trial` the one it had before an update that is still being checked.
+#
+# Exit 2: the desk has none, as before its first start.
+programs=/usr/local/lib/uremot/programs
+
+version=
+if [ -f "$programs/${2:-selected}" ]; then
+    IFS= read -r version <"$programs/${2:-selected}"
+fi
+case $version in
+    '' | *[!0-9.]* | .* | *..*) exit 2 ;;
+esac
+bin=$programs/$version/bin
+for program in uremot uremot-webrtc; do
+    [ -f "$bin/$program" ] && [ -x "$bin/$program" ] || exit 2
+done
+printf '%s\n' "$bin/${1:-uremot}"

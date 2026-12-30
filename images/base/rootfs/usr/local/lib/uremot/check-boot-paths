@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Fail the image build when the desk user could change what root runs when the desk starts.
+
+A restart in place keeps every file of the container, so whoever can write a file that root runs at the start controls
+the next one. Root runs the entrypoint, the scripts it calls, supervisord with its config and every program there that
+names no other user, and the healthcheck. Each of those files, the interpreter it names, every directory in the image's
+PATH and loader variables, and every directory above them must be root's and writable by nobody else.
+
+Then nothing else outside the desk user's own places may be the desk user's, or writable by everybody.
+
+Every image runs this as its last step: RUN /usr/local/lib/uremot/check-boot-paths
+"""
+import configparser
+import grp
+import os
+from pathlib import Path
+import pwd
+import shutil
+import stat
+import subprocess
+import sys
+
+ROOT_RUN=('/usr/bin/entrypoint.sh','/usr/bin/clear-runtime-dir','/usr/bin/clear-x-display','/usr/bin/supervisord','/usr/bin/supervisorctl',
+          '/etc/uremot/supervisord.conf','/etc/uremot/supervisord',
+          # the desk updater: its launcher, the resolver that names its program, and what they read
+          '/usr/local/lib/uremot/updater','/usr/local/lib/uremot/runtime','/usr/local/lib/uremot/programs')
+# What tells the machine and the desk updater that this desk updates itself; an App that opted out has none.
+IMAGE_VERSION='/usr/local/lib/uremot/version'
+DESK_PATH_PROFILE='/etc/profile.d/uremot-desk-path.sh'
+# Variables root inherits from the image whose entries name what it runs or loads.
+SEARCH_VARIABLES=('PATH','LD_LIBRARY_PATH','LD_PRELOAD','PYTHONPATH')
+FILE_VARIABLES=('BASH_ENV','ENV')
+SUPERVISORD_CONF='/etc/uremot/supervisord.conf'
+NOT_WALKED=('/proc','/sys','/dev')
+# Places that are the desk user's on purpose: its home, the temporary folders, what the stream's program saves, and a
+# mail folder useradd may make.
+DESK_PLACES=('/tmp','/var/tmp','/var/lib/uremot')
+
+
+def violations(root, desk_uid, desk_gids, root_uid=0, desk_home='/home/uremot', sweep_only=False, environ=None):
+    """Each path that breaks the rule, as {'path', 'reason'}, with paths spelled as inside the image."""
+    root=Path(root);found={}
+    if not sweep_only:
+        for path in sorted(root_run_paths(root)):
+            for checked in _checked_paths(root,path):
+                reason=_root_only(root,checked,root_uid)
+                if reason:found.setdefault(checked,reason)
+        for variable,entry in _environment_paths(environ or {}):
+            if not entry.startswith('/'):
+                found.setdefault('%s entry %r'%(variable,entry),'not an absolute path');continue
+            for checked in _checked_paths(root,entry):
+                reason=_root_only(root,checked,root_uid)
+                # A missing entry is safe while the directory above it, checked here too, is root's alone.
+                if reason and reason!='missing':found.setdefault(checked,reason)
+        for conf,command in _relative_root_commands(root):
+            found.setdefault(conf,'runs %r as root through PATH'%command)
+    places=(*DESK_PLACES,desk_home,'/var/mail/'+Path(desk_home).name,'/var/spool/mail/'+Path(desk_home).name)
+    for path,info in _walk(root,places):
+        if info.st_uid==desk_uid:found.setdefault(path,'owned by the desk user')
+        elif stat.S_ISLNK(info.st_mode) or stat.S_ISSOCK(info.st_mode):continue  # a socket's server decides
+        elif info.st_gid in desk_gids and info.st_mode&stat.S_IWGRP:found.setdefault(path,'writable by a desk user group')
+        elif info.st_mode&stat.S_IWOTH and not (stat.S_ISDIR(info.st_mode) and info.st_mode&stat.S_ISVTX):
+            found.setdefault(path,'writable by others')
+    return [{'path':path,'reason':reason} for path,reason in sorted(found.items())]
+
+
+def root_run_paths(root):
+    """What root executes or reads at boot and login, spelled as inside the image."""
+    root=Path(root);paths=set(ROOT_RUN)
+    if os.path.lexists(_inside(root,DESK_PATH_PROFILE)):
+        paths.update((DESK_PATH_PROFILE,'/usr/bin/id'))
+    if os.path.lexists(_inside(root,IMAGE_VERSION)):paths.add(IMAGE_VERSION)
+    confs=[SUPERVISORD_CONF,*_includes(root)]
+    paths.update(confs)
+    for conf in confs:
+        for command in _root_programs(root,conf):paths.add(command)
+    for path in list(paths):
+        interpreter=_interpreter(root,path)
+        if interpreter:paths.add(interpreter)
+    return paths
+
+
+def main():
+    desk=pwd.getpwnam(os.environ.get('USER') or 'uremot')
+    gids={desk.pw_gid,*(group.gr_gid for group in grp.getgrall() if desk.pw_name in group.gr_mem)}
+    found=violations('/',desk.pw_uid,gids,desk_home=desk.pw_dir,environ=os.environ)
+    found+=_kernel_refusals(desk.pw_name,{v['path'] for v in found})
+    for violation in found:print('check-boot-paths: %(path)s: %(reason)s'%violation,file=sys.stderr)
+    if found:
+        print('check-boot-paths: %d path(s) the desk user could use to change what root runs'%len(found),file=sys.stderr)
+        return 1
+    print('check-boot-paths: root-run boot paths are root\'s alone (%d checked)'%len(root_run_paths('/')))
+    return 0
+
+
+def _environment_paths(environ):
+    for variable in SEARCH_VARIABLES:
+        separator=' ' if variable=='LD_PRELOAD' else ':'
+        for entry in (environ.get(variable) or '').replace(':',separator).split(separator):
+            if entry:yield variable,entry
+    for variable in FILE_VARIABLES:
+        if environ.get(variable):yield variable,environ[variable]
+
+
+def _relative_root_commands(root):
+    """A root program whose command supervisord would look up through PATH."""
+    for conf in [SUPERVISORD_CONF,*_includes(root)]:
+        parser=_conf(root,conf)
+        if parser is None:continue
+        for section in parser.sections():
+            if not section.startswith('program:'):continue
+            if parser.get(section,'user',fallback='root').strip() not in ('root','0'):continue
+            command=parser.get(section,'command',fallback='').split()
+            if command and not command[0].startswith('/'):yield conf,command[0]
+
+
+def _checked_paths(root, path):
+    """The path as named and as resolved, with every directory above each."""
+    paths=[]
+    for spelled in (path,_resolve(root,path)):
+        if spelled is None:continue
+        current=Path(spelled)
+        while True:
+            paths.append(str(current))
+            if current==current.parent:break
+            current=current.parent
+    return list(dict.fromkeys(paths))
+
+
+def _root_only(root, path, root_uid):
+    try:info=os.lstat(_inside(root,path))
+    except FileNotFoundError:return 'missing'
+    if stat.S_ISLNK(info.st_mode):return None if info.st_uid==root_uid else 'a symlink not owned by root'
+    if info.st_uid!=root_uid:return 'not owned by root'
+    if info.st_mode&(stat.S_IWGRP|stat.S_IWOTH):return 'writable by group or others'
+    return None
+
+
+def _resolve(root, path):
+    """Follow symlinks the way the image would, never leaving `root`; None when the chain does not end."""
+    parts=[part for part in path.split('/') if part];done=[];hops=0
+    while parts:
+        part=parts.pop(0)
+        if part=='..':
+            if done:done.pop()
+            continue
+        if part=='.':continue
+        candidate='/'+'/'.join([*done,part])
+        target=_inside(root,candidate)
+        if os.path.islink(target):
+            hops+=1
+            if hops>40:return None
+            link=os.readlink(target)
+            if link.startswith('/'):done=[]
+            parts=[p for p in link.split('/') if p]+parts
+            continue
+        done.append(part)
+    return '/'+'/'.join(done)
+
+
+def _inside(root, path):
+    return str(root)+path if str(root)!='/' else path
+
+
+def _includes(root):
+    parser=_conf(root,SUPERVISORD_CONF)
+    if parser is None or not parser.has_section('include'):return []
+    found=[]
+    for pattern in parser.get('include','files',fallback='').split():
+        directory,_,glob=pattern.rpartition('/')
+        found+=sorted(directory+'/'+entry.name for entry in Path(_inside(root,directory)).glob(glob) if entry.is_file())
+    return found
+
+
+def _root_programs(root, conf):
+    """The executable of each program that runs as root: no `user=`, or `user=root`."""
+    parser=_conf(root,conf)
+    if parser is None:return []
+    commands=[]
+    for section in parser.sections():
+        if not section.startswith('program:'):continue
+        if parser.get(section,'user',fallback='root').strip() not in ('root','0'):continue
+        command=parser.get(section,'command',fallback='').split()
+        if command and command[0].startswith('/'):commands.append(command[0])
+    return commands
+
+
+def _conf(root, path):
+    parser=configparser.RawConfigParser(strict=False,inline_comment_prefixes=(';',))
+    try:parser.read_string(Path(_inside(root,path)).read_text())
+    except (OSError,configparser.Error):return None
+    return parser
+
+
+def _interpreter(root, path):
+    """The interpreter a script names on its `#!` line, resolved through `env`."""
+    try:
+        with open(_inside(root,path),'rb') as handle:line=handle.readline(256)
+    except (OSError,IsADirectoryError):return None
+    if not line.startswith(b'#!'):return None
+    words=line[2:].decode('ascii','replace').split()
+    if not words:return None
+    if Path(words[0]).name=='env' and len(words)>1:
+        for directory in ('/usr/local/bin','/usr/bin','/bin'):
+            if os.path.exists(_inside(root,directory+'/'+words[1])):return directory+'/'+words[1]
+        return None
+    return words[0]
+
+
+def _walk(root, places):
+    stack=['/']
+    while stack:
+        directory=stack.pop()
+        try:entries=list(os.scandir(_inside(root,directory)))
+        except (PermissionError,NotADirectoryError,FileNotFoundError):continue
+        for entry in entries:
+            path=(directory.rstrip('/')+'/'+entry.name)
+            if path in NOT_WALKED or any(path==place or path.startswith(place+'/') for place in places):continue
+            info=entry.stat(follow_symlinks=False)
+            yield path,info
+            if stat.S_ISDIR(info.st_mode):stack.append(path)
+
+
+def _kernel_refusals(user, known):
+    """Ask the kernel as the desk user, which sees ACLs and groups the mode bits do not show (as root only)."""
+    runuser=shutil.which('runuser')
+    if os.geteuid()!=0 or runuser is None:return []
+    found=[]
+    for path in sorted(root_run_paths('/')):
+        for checked in _checked_paths('/',path):
+            if checked in known or not os.path.lexists(checked):continue
+            if subprocess.run([runuser,'-u',user,'--','test','-w',checked],stdin=subprocess.DEVNULL,
+                              capture_output=True).returncode==0:
+                found.append({'path':checked,'reason':'the desk user can write it'});known=known|{checked}
+    return found
+
+
+if __name__=='__main__':sys.exit(main())

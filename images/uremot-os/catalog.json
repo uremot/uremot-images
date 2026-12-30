@@ -1,0 +1,14 @@
+{
+  "display_name": "UremotOS",
+  "description": "The agentic desktop: i3 tiling, no compositor, tuned for being streamed to a human and screenshotted by a model.",
+  "optional_variables": [
+    {
+      "env_key": "GIT_AUTHOR_NAME",
+      "description": "Commit author name; defaults to Uremot Bot."
+    },
+    {
+      "env_key": "GIT_AUTHOR_EMAIL",
+      "description": "Commit author email; defaults to bot@noreply.uremot.com."
+    }
+  ]
+}

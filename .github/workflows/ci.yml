@@ -1,0 +1,60 @@
+# Builds every image and starts a desk of each, on x86-64 and arm64. It publishes nothing and holds no credential.
+# The screenshot and the logs of every desk are the run's artifacts.
+name: ci
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Shell scripts
+        run: shellcheck -x -S warning $(git grep -lE '^#!.*\b(ba)?sh\b|^# shellcheck shell=')
+      - name: Tests
+        run: python3 -m unittest discover -s tests
+
+  desks:
+    name: desks (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/docker
+      - name: Build every image
+        run: scripts/build.sh
+      - name: Start a desk of each
+        run: scripts/check.sh --out "$RUNNER_TEMP/desks"
+      - name: Build the example
+        run: docker build --build-arg BASE_IMAGE=uremot/uremot-os:latest examples/tides
+      - name: Keep the screenshots and logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desks-${{ matrix.arch }}
+          path: ${{ runner.temp }}/desks
+          if-no-files-found: ignore
+          retention-days: 14

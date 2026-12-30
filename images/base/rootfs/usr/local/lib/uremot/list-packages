@@ -1,0 +1,9 @@
+#!/bin/sh
+# Writes the Debian source packages in this image, with their versions, to /usr/share/uremot/packages.txt. Every image
+# runs it after its last package. snapshot.debian.org has the source of each version, and VirtualGL's is on GitHub.
+set -eu
+list=/usr/share/uremot/packages.txt
+install -d /usr/share/uremot
+# shellcheck disable=SC2016 # dpkg-query's own variables
+dpkg-query -W -f '${source:Package} ${source:Version}\n' | sort -u >"$list"
+test -s "$list"

@@ -1,0 +1,19 @@
+[General]
+font=Geist,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Geist,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Geist,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Geist,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[Icons]
+Theme=Papirus-Dark
+
+[KDE]
+LookAndFeelPackage=org.kde.breezedark.desktop
+AnimationDurationFactor=0
+
+[WM]
+activeFont=Geist,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1
+
+# No lock from the menu or Meta+L either: the desk user has no password to unlock it with
+[KDE Action Restrictions][$i]
+action/lock_screen=false

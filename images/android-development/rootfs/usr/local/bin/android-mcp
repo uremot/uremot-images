@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+mkdir -p "$HOME/APKs" "$HOME/apksim-results"
+exec apksim mcp --apps "$HOME/APKs" --out "$HOME/apksim-results" --max 1

@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# Opens and closes the window of the desk's AI agent, and draws its state in the bar. The bar and Alt+g both call this.
+# The agent runs without the window: closing it doesn't stop the agent.
+#
+#   uremot-agent-window toggle      open the window, or close it if open
+#   uremot-agent-window open        open it, or focus it if open
+#   uremot-agent-window click       the bar's mark: the window on a desk with an agent, else the menu
+#   uremot-agent-window menu        search, terminal, browser, keys, and what this desk is
+#   uremot-agent-window bar         the bar's label: the mark with the state in its cursor block, and the state in words.
+#                                   The mark alone on a desk with no agent. The colours come from polybar.ini, as
+#                                   variables.
+#   uremot-agent-window bar --tail  the same, one line at every change
+set -u
+# the window's X instance: tiled, on the current workspace, titled `agent` with a stable title
+CLASS=uremot-agent
+
+main() {
+    case "${1:-}" in
+        toggle) if is_open; then close; elif has_agent; then open; fi ;;
+        open) if is_open; then i3-msg -q "[instance=\"^$CLASS\$\"] focus"; elif has_agent; then open; fi ;;
+        click) if ! has_agent; then menu; elif is_open; then close; else open; fi ;;
+        menu) menu ;;
+        bar) if [ "${2:-}" = --tail ]; then tail_bar; else bar; fi ;;
+        *) echo "usage: uremot-agent-window toggle|open|click|menu|bar [--tail]" >&2; exit 64 ;;
+    esac
+}
+
+open() {
+    # An error stays on screen until a key is pressed. A normal end closes the window.
+    setsid -f /usr/bin/alacritty --class "$CLASS,$CLASS" --title agent -o window.dynamic_title=false \
+        -e bash -c 'UREMOT_AGENT_WINDOW=1 "$@" && exit 0; status=$?; read -rs _; exit "$status"' \
+        attach uremot agent attach >/dev/null 2>&1
+}
+
+close() {
+    i3-msg -q "[instance=\"^$CLASS\$\"] kill"
+}
+
+bar() {
+    label "$(session_state "$(uremot agent session 2>/dev/null)")"
+}
+
+# Whether this desk has an agent
+has_agent() {
+    session_once | jq -e '(.availability // "absent") != "absent"' >/dev/null 2>&1
+}
+
+# The mark's menu: what a newcomer looks for, with its key, and under it the desk's name and its version of `uremot`
+menu() {
+    local pick about
+    # one line, the desk's name cut with an ellipsis: a slug runs to 63 characters, and rofi clips a message
+    # that wraps instead of growing the window
+    about=$(hostname); [ ${#about} -le 28 ] || about="${about:0:27}…"
+    about="$about · uremot $(uremot --version 2>/dev/null | awk '{ print $NF }')"
+    pick=$(printf '%s\n' "Search apps  <span alpha='50%'>Alt d</span>" "Terminal  <span alpha='50%'>Alt Enter</span>" \
+            "Browser" "All keys  <span alpha='50%'>Alt /</span>" |
+        rofi -dmenu -i -no-custom -markup-rows -show-icons false -p '' -mesg "$about" -theme-str \
+        'window { location: north west; anchor: north west; x-offset: 20px; y-offset: 58px; width: 380px; }
+         mainbox { children: [ listview, message ]; } listview { lines: 4; } element { padding: 8px 12px; children: [ element-text ]; }
+         message { padding: 10px 18px; border: 1px 0px 0px 0px; border-color: #3a474d; }
+         textbox { text-color: #7d888e; font: "Geist 12"; }') || return 0
+    case "$pick" in
+        'Search apps'*) exec rofi -show drun ;;
+        Terminal*) exec /usr/bin/alacritty ;;
+        Browser*) exec /usr/bin/entrypoint.sh /usr/bin/firefox-esr --no-remote ;;
+        'All keys'*) exec /usr/bin/uremot-os-help ;;
+    esac
+}
+
+# The label: the mark, whose cursor block has the state's colour, and the state in words, so colour is never the only
+# signal. A line under it says that the window is open. The words come from this list only, because the bar runs what a
+# format tag in them says. The mark is the UremotMark font (font 5): U+E900 its body, U+E901 its block.
+label() {
+    local state=$1 block words open='' body=$'\xee\xa4\x80' cursor=$'\xee\xa4\x81'
+    if [ -z "$state" ]; then
+        echo "%{O10}%{T5}%{F$FG}$body%{F$ACCENT}$cursor%{F-}%{T-}%{O10}"
+        return
+    fi
+    is_open && open=" · open"
+    case "$state" in
+        # grey only says that the state is unknown or the agent isn't running
+        working | starting) block=$WORKING words="agent %{F$WORKING}$state$open%{F-}" ;;
+        idle) block=$ACCENT words="agent %{F$MUTED}idle$open%{F-}" ;;
+        stuck) block=$STUCK words="agent %{F$STUCK}stuck$open%{F-}" ;;
+        check_chat) block=$URGENT words="agent %{F$URGENT}check chat$open%{F-}" ;;
+        # the one state that fills the whole label
+        blocked) echo "%{B$URGENT}%{O10}%{T5}%{F$BG}$body$cursor%{T-}%{O10}agent needs you$open%{O10}%{F-}%{B-}"
+            return ;;
+        stopped | offline) block=$MUTED words="%{F$MUTED}agent $state$open%{F-}" ;;
+        *) block=$MUTED words="%{F$MUTED}agent unknown$open%{F-}" ;;
+    esac
+    # Polybar draws no underline under an offset, so while the window is open the gap between the mark and its words
+    # is two spaces, and the underline starts after the leading offset: one unbroken line
+    if [ -z "$open" ]; then
+        echo "%{O10}%{T5}%{F$FG}$body%{F$block}$cursor%{F-}%{T-}%{O10}$words"
+    else
+        echo "%{O10}%{u$ACCENT}%{+u}%{T5}%{F$FG}$body%{F$block}$cursor%{F-}%{T-}  $words%{-u}"
+    fi
+}
+
+# The bar as a stream: `uremot agent session --watch`, its last snapshot drawn again every 2 s so the open window's
+# underline keeps up
+tail_bar() {
+    local line snapshot='{}' status
+    uremot agent session --watch 2>/dev/null | while :; do
+        if IFS= read -r -t 2 line; then
+            snapshot=$line
+        else
+            status=$?
+            [ "$status" -gt 128 ] || exit 0  # the stream ended; polybar starts the bar again
+        fi
+        label "$(session_state "$snapshot")"
+    done
+}
+
+# The state in one word, or nothing on a desk with no agent. An unknown value never becomes markup for the bar.
+session_state() {
+    jq -r 'if (.availability // "absent") == "absent" then ""
+           elif .availability == "refused" then "blocked"
+           elif (.fresh | not) then "unknown"
+           else .state |
+             if .attention == "blocked" or .attention == "blocked_long" then "blocked"
+             elif .attention == "input_unsubmitted" or .attention == "screen_frozen"
+               or .attention == "start_stuck" or .attention == "stalled_on_call" then "stuck"
+             elif .attention == "harness_exited" or .attention == "supervisor_deaf"
+               or .attention == "not_listening" or .attention == "unread_screen"
+               or .attention == "unknown_long" or .attention == "stale" then "check_chat"
+             elif .attention != null then "unknown"
+             elif .chip == "unknown" and .reason == "native_delivery_held" then "check_chat"
+             elif .chip == "exited" then "stopped"
+             else (.chip // "unknown") end
+           end' <<< "$1" 2>/dev/null
+}
+
+# Asks this desk only, not the platform. An older `uremot` has no --local and exits 2, so it gets no address to ask.
+session_once() {
+    uremot agent session --local 2>/dev/null || {
+        [ "$?" -eq 2 ] || return 1
+        env -u UREMOT_AGENT_KEY UREMOT_API_ORIGIN=local-only uremot agent session 2>/dev/null
+    }
+}
+
+is_open() {
+    i3-msg -t get_tree | jq -e --arg c "$CLASS" '[.. | .window_properties? // empty | select(.instance == $c)] | length > 0' >/dev/null
+}
+
+main "$@"

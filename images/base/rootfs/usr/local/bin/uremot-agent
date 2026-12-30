@@ -1,0 +1,68 @@
+#!/bin/sh
+# supervisord runs this once at every start of the desk. `uremot agent start` runs the desk's AI agent, and ends with 0
+# when the desk has none. A desk with no `uremot` stays a plain desktop.
+#
+# The directory of the desk's `uremot` goes first on PATH, so the agent runs that same version.
+exe=$(/usr/local/lib/uremot/runtime) || {
+    echo "uremot-agent: this desk has no uremot runtime; a plain desktop"
+    exit 0
+}
+PATH="${exe%/*}:$PATH"
+# A login shell resets PATH before the desk profile restores it.
+UREMOT_DESK_PATH=$PATH
+export PATH UREMOT_DESK_PATH
+# An older `uremot` may not have the option: ask before running it.
+set -- agent start
+if [ "${UREMOT_AGENT_NATIVE-}" = true ]; then
+    set -- "$@" --native
+elif [ "${UREMOT_AGENT_NATIVE_CODEX-}" = true ]; then
+    set -- "$@" --native-codex
+fi
+if ! "$exe" "$@" --help >/dev/null 2>&1; then
+    if [ -n "${3-}" ]; then
+        echo "uremot-agent: $exe cannot run \`$*\`; no agent starts"
+        exit 3
+    fi
+    echo "uremot-agent: $("$exe" --version) has no \`agent start\`; nothing to start"
+    exit 0
+fi
+
+# Runs the agent again when it ends badly. 0 is a desk with no agent, 3 a start that was refused: both end this script.
+# 4 asks for another start with a new key. After anything else the wait doubles from 2 s to 5 min, and goes back to 2 s
+# once a run lasted 10 min.
+child=
+# supervisord waits for this wrapper. Stay until the child has had time
+# to save the session (bounded by stopwaitsecs).
+stop_agent() {
+    trap '' TERM INT HUP
+    if [ -n "$child" ]; then
+        kill -TERM "$child" 2>/dev/null
+        wait "$child"
+    fi
+    exit 143
+}
+trap stop_agent TERM INT HUP
+delay=2
+while :; do
+    began=$(date +%s)
+    "$exe" "$@" &
+    child=$!
+    wait "$child"
+    code=$?
+    child=
+    case $code in 0 | 3) exit "$code" ;; esac
+    if [ "$code" -eq 4 ]; then
+        delay=2
+        echo "uremot-agent: the desk was re-keyed; starting the agent again in ${delay}s"
+        next=$delay
+    else
+        [ $(($(date +%s) - began)) -lt 600 ] || delay=2
+        echo "uremot-agent: agent start exited $code; starting it again in ${delay}s"
+        next=$((delay * 2 > 300 ? 300 : delay * 2))
+    fi
+    sleep "$delay" &
+    child=$!
+    wait "$child"
+    child=
+    delay=$next
+done

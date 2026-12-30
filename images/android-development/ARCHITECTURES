@@ -1,0 +1,3 @@
+# Google's Linux SDK Build Tools and the Android Gradle plugin's Linux aapt2
+# ship x86_64 host binaries. APKSim alone also has an ARM64 image.
+amd64

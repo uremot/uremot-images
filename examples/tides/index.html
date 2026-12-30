@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Port Alder tides</title>
+<style>
+  :root { --ink: #e8f1f2; --soft: #8fa9b0; --line: #1d3540; --sea: #4cc9d6; --sand: #f2c879; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; padding: 40px clamp(20px, 5vw, 64px); color: var(--ink);
+    font: 16px/1.5 Geist, system-ui, sans-serif; background: linear-gradient(#0a1a22, #0d2a35 60%, #0f3a45); }
+  main { max-width: 980px; margin: auto; display: grid; gap: 28px; }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 24px; flex-wrap: wrap; }
+  h1 { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
+  header p, small { color: var(--soft); }
+  .now { text-align: right; }
+  .now b { font-size: 44px; font-weight: 600; letter-spacing: -0.03em; }
+  .now b span { font-size: 20px; color: var(--soft); margin-left: 4px; }
+  section { border: 1px solid var(--line); border-radius: 16px; background: #0b1f28b3; overflow: hidden; }
+  svg { display: block; width: 100%; height: auto; }
+  .turns { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .turns div { padding: 18px 22px; border-left: 1px solid var(--line); }
+  .turns div:first-child { border-left: 0; }
+  .turns strong { display: block; font-size: 24px; font-weight: 600; }
+  .high { color: var(--sea); } .low { color: var(--sand); }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 11px 22px; text-align: left; border-top: 1px solid var(--line); font-weight: 400; }
+  tr:first-child > * { border-top: 0; }
+  th { color: var(--soft); width: 90px; }
+</style>
+<main>
+  <header>
+    <div><h1 id="harbour"></h1><p id="date"></p></div>
+    <div class="now"><b id="level"></b><p id="trend"></p></div>
+  </header>
+  <section><svg id="chart" viewBox="0 0 960 260"></svg></section>
+  <section class="turns" id="turns"></section>
+  <section><table id="week"></table></section>
+</main>
+<script>
+  const find = (id) => document.getElementById(id);
+  const turn = (t) => `<span class="${t.kind}">${t.time}</span> <small>${t.metres.toFixed(1)} m</small>`;
+
+  function draw(today) {
+    find('harbour').textContent = today.harbour;
+    find('date').textContent = today.date;
+    find('level').innerHTML = `${today.now.metres.toFixed(1)}<span>m</span>`;
+    find('trend').textContent = `${today.now.rising ? 'Rising' : 'Falling'} at ${today.now.time}`;
+
+    const x = (i) => (i / (today.curve.length - 1)) * 960;
+    const y = (metres) => 226 - metres * 34;
+    const line = today.curve.map((metres, i) => `${x(i).toFixed(1)},${y(metres).toFixed(1)}`).join(' L');
+    const [hour, minute] = today.now.time.split(':').map(Number);
+    const at = x((hour * 60 + minute) / 10);
+    find('chart').innerHTML = `
+      <defs><linearGradient id="sea" x2="0" y2="1">
+        <stop stop-color="#4cc9d6" stop-opacity=".45"/><stop offset="1" stop-color="#4cc9d6" stop-opacity=".04"/>
+      </linearGradient></defs>
+      ${[6, 12, 18].map((h) => `<path d="M${h * 40} 0V260" stroke="#1d3540"/>
+        <text x="${h * 40 + 8}" y="248" fill="#8fa9b0" font-size="13">${String(h).padStart(2, '0')}:00</text>`).join('')}
+      <path d="M0,260 L${line} L960,260Z" fill="url(#sea)"/>
+      <path d="M${line}" fill="none" stroke="#4cc9d6" stroke-width="3"/>
+      <path d="M${at} 0V260" stroke="#f2c879" stroke-dasharray="4 5"/>
+      <circle cx="${at}" cy="${y(today.now.metres)}" r="7" fill="#f2c879" stroke="#0b1f28" stroke-width="3"/>`;
+
+    find('turns').innerHTML = today.turns.map((t) =>
+      `<div><small>${t.kind === 'high' ? 'High' : 'Low'} water</small>
+       <strong class="${t.kind}">${t.time}</strong>${t.metres.toFixed(1)} m</div>`).join('');
+    find('week').innerHTML = today.week.map((row) =>
+      `<tr><th>${row.day}</th>${[0, 1, 2, 3].map((i) => `<td>${row.turns[i] ? turn(row.turns[i]) : ''}</td>`).join('')}</tr>`).join('');
+  }
+
+  const load = () => fetch('/api/today').then((answer) => answer.json()).then(draw);
+  load();
+  setInterval(load, 60_000);
+</script>
+</html>

@@ -1,0 +1,54 @@
+; Notifications appear without being asked for, so they stay in one corner, opaque and short. One that covers a button
+; makes a model click the wrong thing. Square, because nothing here could make a round corner transparent.
+
+[global]
+    origin = top-right
+    offset = (34, 82)
+    width = 400
+    height = (0, 140)
+    notification_limit = 3
+
+    frame_width = 1
+    frame_color = "#3a474d"
+    separator_color = frame
+    corner_radius = 0
+    transparency = 0
+
+    font = Geist 13
+    format = "<b>%s</b>\n%b"
+    line_height = 4
+    padding = 14
+    horizontal_padding = 16
+    text_icon_padding = 12
+
+    icon_position = left
+    icon_theme = Papirus-Dark
+    # a card is never blank on the left, whatever the sender names
+    default_icon = dialog-information
+    enable_recursive_icon_lookup = true
+    min_icon_size = 36
+    max_icon_size = 36
+
+    idle_threshold = 0
+    show_age_threshold = -1
+    sticky_history = no
+    history_length = 20
+    follow = none
+    mouse_left_click = close_current
+
+[urgency_low]
+    background = "#151d20"
+    foreground = "#69747a"
+    timeout = 4
+
+[urgency_normal]
+    background = "#151d20"
+    foreground = "#d8dddf"
+    timeout = 6
+
+; critical keeps its amber frame (dunst takes one frame width, in [global])
+[urgency_critical]
+    background = "#151d20"
+    foreground = "#f0b429"
+    frame_color = "#f0b429"
+    timeout = 0

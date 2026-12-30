@@ -1,0 +1,9 @@
+#!/bin/sh
+# `uremot`, in the version this desk runs now
+exe=$(/usr/local/lib/uremot/runtime)
+code=$?
+case $code in
+    0) exec "$exe" "$@" ;;
+    2) echo "uremot: this desk has no uremot runtime" >&2; exit 127 ;;
+    *) exit "$code" ;;
+esac

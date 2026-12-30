@@ -1,0 +1,57 @@
+#!/bin/sh
+# Starts the desk's updater, as root.
+#
+#   updater             by supervisord, for as long as the desk runs
+#   updater --at-start  by the entrypoint, before the desk's programs
+#
+# At its first start a desk has no programs: it waits for its machine's and takes them. After that nothing runs until the
+# machine offers a newer version, or an update was cut short.
+#
+# While an update is checked, the version before it runs the updater, so a broken one can't approve itself. If that
+# updater fails, the machine's own takes over.
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin # root's own directories only
+export PATH
+lib=/usr/local/lib/uremot
+machine=/opt/uremot/current/bin/uremot
+
+[ -f "$lib/version" ] || exit 0
+
+if [ "${1-}" = --at-start ] && ! "$lib/runtime" >/dev/null; then
+    waited=0
+    # more than once, because the machine may replace it during the copy
+    for _ in 1 2 3; do
+        until [ -x "$machine" ]; do
+            [ "$waited" -lt 120 ] || exit 1
+            waited=$((waited + 1))
+            sleep 1
+        done
+        timeout --foreground -k 1 60 "$machine" desk-updater --at-start && exit 0
+        echo "uremot-updater: this desk's first start with $(readlink /opt/uremot/current) ended with an error"
+        sleep 5
+    done
+    exit 1
+fi
+
+until [ -e /opt/uremot/desk-programs.json ] || [ -e "$lib/programs/trial" ]; do
+    [ "${1-}" != --at-start ] || exit 0
+    sleep 60 || exit 0
+done
+
+which=selected
+[ ! -e "$lib/programs/trial" ] || which=trial
+own=$("$lib/runtime" uremot "$which") || own=
+
+# half of the entrypoint's 20 seconds each; in the foreground, so that its own limit reaches it too
+limit=
+[ "${1-}" != --at-start ] || limit="timeout --foreground -k 1 9"
+# supervisord signals the whole group: wait for the updater to undo a move nobody judged yet
+trap 'stopped=1' TERM INT
+stopped=
+for exe in "$own" "$machine"; do
+    [ -x "$exe" ] || continue
+    $limit "$exe" desk-updater "$@" && exit 0
+    [ -z "$stopped" ] || exit 0
+    echo "uremot-updater: $exe ended with an error"
+done
+[ "${1-}" = --at-start ] || sleep 10
+exit 1

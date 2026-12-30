@@ -1,0 +1,91 @@
+#!/bin/bash
+set -euo pipefail
+sdk=${ANDROID_HOME:-"$HOME/Android/Sdk"}
+manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+cli="$sdk/cmdline-tools/latest/bin/android"
+api=37.2
+tools=36.0.0
+unattended=false
+terms=https://developer.android.com/studio/terms
+approval=accepted-2026-04-28
+while (( $# )); do
+  case "$1" in
+    --api) api=${2:?missing API level}; shift 2 ;;
+    --build-tools) tools=${2:?missing Build Tools version}; shift 2 ;;
+    --non-interactive) unattended=true; shift ;;
+    -h|--help) echo 'android-setup [--non-interactive] [--api 37.2] [--build-tools 36.0.0]'; exit ;;
+    *) echo "Unknown option $1" >&2; exit 2 ;;
+  esac
+done
+[[ $api =~ ^[0-9]{2}(\.[0-9]+)?$ && $tools =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo 'Invalid SDK version' >&2; exit 2; }
+[[ "$api" != 37 ]] || api=37.0
+
+installed() {
+  [[ -s "$sdk/platforms/android-$api/android.jar" && -x "$sdk/build-tools/$tools/aapt2" && -x "$sdk/platform-tools/adb" ]]
+}
+
+# Match the agreement itself, omitting page navigation and markup. A changed
+# agreement or unavailable terms page must never silently extend an approval.
+current_terms() {
+  curl -q --proto '=https' --proto-redir '=https' -fsSL --retry 2 --max-time 30 "$terms?hl=en" |
+    /usr/bin/python3 -c '
+from html.parser import HTMLParser
+import hashlib
+import sys
+
+class Text(HTMLParser):
+    def handle_data(self, data):
+        parts.append(data)
+
+parts = []
+parser = Text()
+parser.feed(sys.stdin.read())
+text = " ".join(" ".join(parts).split())
+start = text.find("This is the Android Software Development Kit License Agreement")
+date = "April 28, 2026"
+end = text.find(date, start)
+if start < 0 or end < 0:
+    sys.exit(1)
+digest = hashlib.sha256(text[start:end + len(date)].encode()).hexdigest()
+sys.exit(digest != "558101737cc0a9421f37a5ac5c340e4ea5da6586ac7df7ce7feb950e284e0e30")
+'
+}
+
+if installed; then echo "SDK ready in $sdk"; exit 0; fi
+if [[ "$unattended" = true ]]; then exec </dev/null; fi
+if [[ ${ANDROID_SDK_APPROVAL:-} != "$approval" ]] && ! grep -Fxqs "$approval" "$sdk/.uremot-sdk-approval"; then
+  if [[ "$unattended" = true ]]; then
+    echo "SDK_APPROVAL_REQUIRED: An authorized customer must accept $terms and authorize this SDK installation. APK previews still work." >&2
+    exit 3
+  fi
+  echo "Google Android SDK terms at $terms"
+  echo 'Review the agreement first. Only someone authorized to accept it for this use can continue.'
+  printf 'Do you accept the agreement and want to install these SDK packages? [yes/no] ' >&2
+  read -r answer || exit 3
+  [[ $answer == yes ]] || { echo 'SDK installation cancelled.' >&2; exit 2; }
+fi
+if ! current_terms; then
+  echo "SDK_TERMS_UNVERIFIED: Could not verify the approved agreement at $terms. Check connectivity and the terms before retrying." >&2
+  exit 4
+fi
+mkdir -p "$sdk/cmdline-tools"
+exec 9>"$sdk/.android-setup.lock"
+flock -n 9 || { echo 'Another SDK installation is running' >&2; exit 1; }
+if [[ ! -x "$cli" && ! -x "$manager" ]]; then
+  tmp=$(mktemp -d "$sdk/cmdline-tools/.install-XXXXXX")
+  trap 'rm -rf -- "$tmp"' EXIT
+  curl -q --proto '=https' --proto-redir '=https' -fSL --retry 3 --max-time 600 \
+    https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip -o "$tmp/tools.zip"
+  echo "c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3  $tmp/tools.zip" | sha256sum -c -
+  unzip -q "$tmp/tools.zip" -d "$tmp"
+  mv -T "$tmp/cmdline-tools" "$sdk/cmdline-tools/latest"
+fi
+if [[ -x "$cli" ]]; then
+  "$cli" --no-metrics --sdk="$sdk" sdk install --no-downgrade \
+    "platforms/android-$api" "build-tools/$tools" platform-tools
+else
+  "$manager" --sdk_root="$sdk" --install "platforms;android-$api" "build-tools;$tools" platform-tools
+fi
+installed || { echo 'SDK installation incomplete. Check the package selection and license prompts.' >&2; exit 1; }
+printf '%s\n' "$approval" > "$sdk/.uremot-sdk-approval"
+echo "SDK ready in $sdk"

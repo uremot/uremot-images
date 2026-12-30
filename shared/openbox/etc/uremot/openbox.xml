@@ -1,0 +1,28 @@
+<openbox_config>
+  <theme>
+    <!-- Openbox's default leaves a border on a window that has no title bar. -->
+    <keepBorder>no</keepBorder>
+  </theme>
+  <desktops>
+    <number>1</number>
+  </desktops>
+  <keyboard>
+    <keybind key="A-Tab">
+      <action name="NextWindow"/>
+    </keybind>
+    <keybind key="S-A-Tab">
+      <action name="PreviousWindow"/>
+    </keybind>
+    <keybind key="A-F4">
+      <action name="Close"/>
+    </keybind>
+  </keyboard>
+  <applications>
+    <!-- The browser's main window only. Its other windows, such as a pop-up in Chromium or Page Info in Firefox, keep
+         their size and a title bar to close them with. -->
+    <application role="browser" type="normal">
+      <decor>no</decor>
+      <maximized>yes</maximized>
+    </application>
+  </applications>
+</openbox_config>

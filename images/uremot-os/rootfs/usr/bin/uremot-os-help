@@ -1,0 +1,23 @@
+#!/bin/sh -e
+
+# Opens the window with the keys, or closes it if open. Alt+/ and the bar's `?` both call this. i3.config finds the
+# window by its title.
+title="Help -- keybindings"
+if i3-msg -t get_tree 2>/dev/null | jq -e --arg t "$title" '[.. | objects | select(.name? == $t)] | length > 0' >/dev/null 2>&1; then
+    exec i3-msg -q "[title=\"^$title\$\"] kill"
+fi
+
+# As many rows as fit, up to the 34 that help.txt needs. A row is 27 px at the terminal's 15pt. The other 46 px are the
+# window's padding, title and border.
+lines=34
+ws_h=$(i3-msg -t get_workspaces 2>/dev/null | jq '.[] | select(.focused) | .rect.height' 2>/dev/null) || ws_h=
+if [ -n "$ws_h" ]; then
+    fit=$(( (ws_h - 46) / 27 ))
+    if [ "$fit" -lt "$lines" ]; then lines=$fit; fi
+fi
+
+# `-~` hides the tildes after the last line. LESS is cleared because the image sets -F, which ends the pager when the text
+# fits on one screen: this window would close at once.
+exec env LESS= alacritty --title "$title" \
+    -o window.dimensions.columns=74 -o "window.dimensions.lines=$lines" \
+    -e less -R -~ "$HOME/.local/share/uremot-os/help.txt"

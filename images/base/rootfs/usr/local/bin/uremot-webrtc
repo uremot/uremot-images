@@ -1,0 +1,8 @@
+#!/bin/sh
+# The program that streams the desk, in the version this desk runs now. It replaces this script, so that supervisord's
+# signals reach it.
+exe=$(/usr/local/lib/uremot/runtime uremot-webrtc) || {
+    echo "uremot-webrtc: this desk has no uremot runtime; its next start takes its machine's" >&2
+    exit 127
+}
+exec "$exe" "$@"
