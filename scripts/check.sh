@@ -12,6 +12,7 @@ set -euo pipefail
 #     Delete;
 #   - the desk user must be able to read every settings file, or a browser ignores its policies and says nothing;
 #   - the desktop or browser must run in the home folder, where the terminals and file dialogs it opens then start;
+#   - no account may have a password: every desk of an image would have the same one, and the images are public;
 #   - lib/check-agent-runtime.sh must pass, as the desk user;
 #   - the image's own check.sh must pass, if it has one, in a second container.
 #
@@ -97,7 +98,7 @@ main() {
 }
 
 check_app() {
-    local app="$1" programs="$2" image desk first last own colours keys unreadable session folder
+    local app="$1" programs="$2" image desk first last own colours keys unreadable session folder passwords
     image="$REGISTRY/$app:$TAG"
     desk=$(docker create --pull never --label "$RUN_LABEL" --shm-size 1g "$image")
     docker cp -q "$programs/." "$desk:/opt/uremot"
@@ -133,6 +134,11 @@ check_app() {
     folder=$(docker exec --user uremot "$desk" readlink "/proc/$session/cwd")
     if [ "$folder" != /home/uremot ]; then
         echo "The desktop or browser runs in $folder, not in the home folder"
+        return 1
+    fi
+    passwords=$(docker exec --user root "$desk" passwd --status --all | awk '$2 != "L" { print $1 }')
+    if [ -n "$passwords" ]; then
+        printf 'These accounts have a password, or need none:\n%s\n' "$passwords"
         return 1
     fi
     docker exec -i --user uremot "$desk" /bin/sh -s -- "$CLIENT_VERSION" <"$LIB/check-agent-runtime.sh"

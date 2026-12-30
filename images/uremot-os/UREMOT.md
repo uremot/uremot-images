@@ -18,7 +18,7 @@ tools.
 
 ## Credentials
 
-Nothing long-lived is in this Instance. A tool asks the platform at the moment of use, through `uremot var`,
+The image holds no credential. A tool asks the platform at the moment of use, through `uremot var`,
 for what the launch granted, and the platform answers only while the connection stands: revoked in the
 Console, the next use fails with the reason on stderr. `uremot var list` names each grant and
 says how it is used; read it first.

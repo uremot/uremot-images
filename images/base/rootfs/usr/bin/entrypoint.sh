@@ -20,22 +20,7 @@ fi
 export UREMOT_DESK_PATH="${UREMOT_DESK_PATH:-$PATH}"
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
-# Lets the desk user open the devices the host lent: GPU render nodes, and /dev/kvm, where an emulator finds it. A node
-# comes with the host's group id, which usually names no group here.
-for node in /dev/dri/renderD* /dev/kvm; do
-    [[ -e $node ]] || continue
-    gid=$(stat -c %g "$node")
-    if [[ $gid == 0 ]]; then
-        # The desk user must not join root. Safe to change: the node is the container's own copy, not the host's.
-        groupadd --force --system host-devices
-        chgrp host-devices "$node"
-        chmod g+rw "$node"
-        gid=$(stat -c %g "$node")
-    elif ! getent group "$gid" >/dev/null; then
-        groupadd --gid "$gid" "host-$gid"
-    fi
-    usermod --append --groups "$gid" "$USER"
-done
+/usr/bin/open-devices "$USER" /dev/dri/renderD* /dev/kvm
 
 # What a killed desk left behind would stop this start
 /usr/bin/clear-x-display "$DISPLAY"

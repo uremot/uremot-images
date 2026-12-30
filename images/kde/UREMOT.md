@@ -21,7 +21,7 @@ pages instead of screenshots. A harness you start by hand gets no Uremot door an
 
 ## Credentials
 
-Nothing long-lived is in this Instance. A tool asks the platform at the moment of use, through `uremot var`, for what
+The image holds no credential. A tool asks the platform at the moment of use, through `uremot var`, for what
 the launch granted, and the platform answers only while the connection stands. `uremot var list` names each grant and
 says how it is used; read it first.
 

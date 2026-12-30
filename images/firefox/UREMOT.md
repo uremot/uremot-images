@@ -17,5 +17,6 @@ Uremot door and no Uremot tools.
 
 ## Credentials
 
-Nothing long-lived is in this Instance, and Firefox saves no passwords. A sign-in a page needs is the person's, typed in
-the stream.
+The image holds no credential, and Firefox saves no passwords. A sign-in a page needs is the person's, typed in the
+stream. Firefox keeps cookies, so that sign-in stays until someone signs out, also after a restart of the desk. Everyone
+who uses this desk can use it. For another person or another trust level, use a new desk.

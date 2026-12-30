@@ -36,4 +36,8 @@ All images share one version.
 3. The release workflow checks every image, waits for a maintainer's approval, and publishes them for x86-64 and arm64.
    The list of each image's Debian packages goes on the release's page.
 
+If the run stops half way, use **Re-run failed jobs**. When it ends with a missing package list, the release's page stays
+a draft. Copy the list from `/usr/share/uremot/packages.txt` on a desk of that version, attach it to the draft under the
+name in the message, and re-run the job. `base` and `desktop-base` have no desk: for those, release a new version.
+
 By contributing you agree that your work is under the [Apache License](LICENSE).

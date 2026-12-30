@@ -1,5 +1,5 @@
-# The window's title is its folder and the running command. Those are what tells two terminals apart in a screenshot: the
-# user and the host are the same in all of them.
+# The window's title is its folder, or the program that runs. Those are what tells two terminals apart in a screenshot:
+# the user and the host are the same in all of them.
 #
 # The prompt has two lines, and the second is only the sign. A short bright line with nothing else on it separates one
 # command from the output before it.
@@ -44,11 +44,16 @@ __uremot_title='\[\e]0;\w\a\]'
 
 PS1="${__uremot_title}${__uremot_id}"'\n\[\e[38;2;0;184;219m\]$\[\e[0m\] '
 
-# Title tracks the foreground command while it runs; the PS1 escape above puts
-# the directory back at the next prompt. Safe as a DEBUG trap because bash does
-# not inherit DEBUG into functions or subshells without `functrace`, so command
-# substitution never fires it, and PROMPT_COMMAND is unset so nothing competes.
-# The tty test is not redundant with the interactive guard above: `bash -ic ...`
-# with a pipe on stdout is interactive and would print the escape as text. `if`
-# rather than `&&` so the trap always returns 0.
-trap 'if [ -t 1 ]; then printf "\033]0;%s\007" "$BASH_COMMAND"; fi' DEBUG
+# While a program runs, the title is its name; the escape in PS1 puts the folder back at the next prompt. The name only,
+# since a command's arguments and variables can hold a secret, and the title is in every screenshot. What isn't a command
+# that bash knows, such as `TOKEN=...`, leaves the title alone.
+#
+# bash runs a DEBUG trap for no function or subshell, so completion and `$(...)` never set the title. The test for a
+# terminal is needed: `bash -ic ...` into a pipe is interactive too, and would print the escape as text.
+__uremot_title_program() {
+    local program=${BASH_COMMAND%%[[:space:]]*}
+    if [ -t 1 ] && type -t -- "$program" >/dev/null; then
+        printf '\033]0;%s\007' "${program##*/}"
+    fi
+}
+trap __uremot_title_program DEBUG

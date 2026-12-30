@@ -86,7 +86,7 @@ class DockerfileTests(unittest.TestCase):
         startup = entrypoint[entrypoint.index('# Container startup mode'):]
         pinned = 'export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n'
         self.assertLess(startup.index('export UREMOT_DESK_PATH="${UREMOT_DESK_PATH:-$PATH}"\n'), startup.index(pinned))
-        self.assertLess(startup.index(pinned), startup.index('groupadd '))
+        self.assertLess(startup.index(pinned), startup.index('/usr/bin/open-devices '))
         for script in ('usr/bin/clear-runtime-dir', 'usr/bin/clear-x-display', 'usr/local/lib/uremot/updater'):
             lines = (ROOTFS / script).read_text().splitlines()
             first = next(line for line in lines[1:] if line and not line.startswith('#'))

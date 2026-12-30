@@ -16,8 +16,8 @@ would be root at the next start, also on an image without `sudo`. So:
 
 ## Keys and passwords
 
-The images hold none. `git` on the desktops asks Uremot for a credential each time it needs one, and other programs take
-theirs with `uremot var`. When you take the access away, the next use fails.
+The images hold none, and no account has a password. `git` on the desktops asks Uremot for a credential each time it
+needs one, and other programs take theirs with `uremot var`. When you take the access away, the next use fails.
 [Connections](https://uremot.com/docs/connections) and [variables](https://uremot.com/docs/variables) say how.
 
 ## The browsers
@@ -29,6 +29,10 @@ a warning that nobody on the desk can act on, so it is hidden.
 In Chromium an extension can't be installed, a page can't use the camera, the microphone or a USB device and can't read
 the clipboard on its own, and cookies end with the browser. Firefox is Debian's long-term version. The Firefox desk also
 saves no passwords or form history.
+
+**Firefox keeps cookies**, on its own desk and on the desktops. Who signs in to a site stays signed in on that desk, also
+after a restart, and everyone who uses the desk can use it. Use a new desk for another person or for pages you don't
+trust.
 
 Uremot's own programs are downloaded by the machine, not by the images. Our scripts check them against
 [our signed release list](../scripts/lib/release-list.mjs).

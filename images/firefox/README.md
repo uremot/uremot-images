@@ -8,6 +8,7 @@ One browser window and nothing else, with Firefox's long-term version.
 
 - **Debian's Firefox ESR**, filling the screen, with tracking protection on.
 - **It keeps no passwords and no form history**, and shows no tour, no suggestions and no update notice.
+- **It keeps cookies**, so a sign-in stays until you sign out, also after a restart. Chromium's end with the browser.
 
 ## Run it
 
