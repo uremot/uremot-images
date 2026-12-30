@@ -1,6 +1,10 @@
 #!/bin/sh
 export EGL_PLATFORM=surfaceless
 export LD_LIBRARY_PATH="/opt/apksim/codecs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# The web pages in an app draw in windows on an X server that APKSim starts for them. With the desk's display set, they
+# would open on the desk.
+unset DISPLAY WAYLAND_DISPLAY
+export GDK_BACKEND=x11
 # These upstream tools resolve their launcher relative to argv[0].
 case "${0##*/}" in
     instrument.py|snapshot.py|drive.py) exec /usr/bin/python3 "/opt/apksim/scripts/${0##*/}" "$@" ;;

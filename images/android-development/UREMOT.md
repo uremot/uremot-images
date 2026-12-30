@@ -1,7 +1,7 @@
 # Android Development
 
 Create a Kotlin and Jetpack Compose project, build an existing Gradle project, or preview a trusted APK.
-This UremotOS desk includes JDK 17, APKSim 0.104.0 and a local test driver. Use Linux x86_64.
+This UremotOS desk includes JDK 17, APKSim 0.110.0 and a local test driver. Use Linux x86_64.
 Choose Medium (4 vCPUs, 8 GB) for builds. No Android Studio, KVM or GPU is required.
 
 ## Start here
@@ -89,9 +89,10 @@ MCP use `android-mcp` with trusted files in `~/APKs`. This server is separate fr
 
 ## Limits and upgrades
 
-APKSim simulates Android on the JVM. WebView content, Google Play services and Flutter on Linux
-are unsupported. Sensors and native calls can differ from hardware. Verify release builds, device
-features, graphics and performance on real devices.
+APKSim simulates Android on the JVM. Google Play services are unsupported. A WebView draws with
+WebKit, so its pages can differ from a phone's, and Flutter apps draw on the CPU. Sensors and native
+calls can differ from hardware. Verify release builds, device features, graphics and performance on
+real devices.
 
 Before switching App versions, back up projects, uncommitted work, keys and artifacts. Check versions
 with `get_app`, stop the Instance, wait for stopped and use `restart_instance` with the chosen version.

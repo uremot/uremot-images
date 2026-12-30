@@ -1,13 +1,27 @@
 # The published image to build on. build.sh uses the local one instead.
-ARG BASE_IMAGE=registry.uremot.com/uremot/uremot-os:1.48.0
-FROM ghcr.io/aglose/apksim:0.104.0@sha256:f130dfb897398231509a2eff8755ec9fb60ba3500c3db1b468f80ab8d4767bb2 AS simulator
+ARG BASE_IMAGE=registry.uremot.com/uremot/uremot-os:1.49.0
+FROM ghcr.io/aglose/apksim:0.110.0@sha256:3b92eacab2dbd4b9d294a0a6756246b9cb4fc6ac6c8d68b1452de031f29d7799 AS simulator
 FROM eclipse-temurin:17-jdk-noble@sha256:e1023fefc4dc08fe5d48911edd23a43534c131cd06565857761a6485c59066c4 AS buildjdk
 FROM $BASE_IMAGE
+
+# What APKSim loads when it needs it: encoders for sound and video, and WebKit with a screen of its own for the web pages
+# in an app.
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        libopus0 \
+        libvpx9 \
+        libwebkit2gtk-4.1-0 \
+        libxtst6 \
+        tzdata-legacy \
+        xvfb; \
+    rm -rf /var/lib/apt/lists/*
 
 # APKSim's trained cache needs its own Java 24 runtime in the original location.
 # Use a separate JDK for Gradle. Google's SDK is installed by each desk user.
 COPY --from=simulator /opt/java/openjdk /opt/java/openjdk
 COPY --from=simulator /opt/apksim /opt/apksim
+# APKSim is built for this OpenH264. With Debian's 2.6.0 it opens the library and then crashes on the first frame.
 COPY --from=simulator /usr/lib/x86_64-linux-gnu/libopenh264.so.2.4.1 /opt/apksim/codecs/libopenh264.so.7
 COPY --from=simulator /usr/share/doc/libopenh264-7/copyright /opt/apksim/codecs/copyright
 COPY --from=buildjdk /opt/java/openjdk /opt/java/build
@@ -42,11 +56,13 @@ RUN set -eu; test "$(dpkg --print-architecture)" = amd64; \
     runuser -u uremot -- instrument.py --help >/dev/null; \
     runuser -u uremot -- sh -ec 'tmp=$(mktemp -d); cd "$tmp"; android-new Check; test -x Check/gradlew; rm -rf -- "$tmp"'; \
     runuser -u uremot -- android-check --help >/dev/null; \
-    test -s /usr/share/uremot/packages.txt
+    if ldd /opt/apksim/work/runtime/*.so | grep 'not found'; then exit 1; fi
 
 LABEL org.opencontainers.image.title="Android Development" \
       org.opencontainers.image.description="Build Android apps and try them in a simulator, for a person and an AI agent. x86-64 only." \
       org.opencontainers.image.documentation="https://github.com/uremot/uremot-images/tree/main/images/android-development"
 
-# No changes to Debian packages. Inherit the parent's complete source list.
+RUN /usr/local/lib/uremot/list-packages
+
+# Fails the build if the desk user could change what root runs when the desk starts
 RUN /usr/local/lib/uremot/check-boot-paths
