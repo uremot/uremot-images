@@ -39,7 +39,7 @@ The images need Uremot. A plain `docker run` waits two minutes for the machine's
 A desk with your project's tools in it is a few lines on top of one of these images:
 
 ```dockerfile
-FROM registry.uremot.com/uremot/uremot-os:1.48.0
+FROM registry.uremot.com/uremot/uremot-os:1.49.0
 RUN apt-get update && apt-get install -y --no-install-recommends golang && rm -rf /var/lib/apt/lists/*
 RUN /usr/local/lib/uremot/check-boot-paths
 ```

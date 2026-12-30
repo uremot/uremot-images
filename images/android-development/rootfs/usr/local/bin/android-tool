@@ -20,9 +20,9 @@ SDK = Path(os.environ.get("ANDROID_HOME", HOME / "Android/Sdk"))
 TEMPLATE = Path("/opt/android/template")
 HOST = "127.0.0.1"
 PORT = 18080
-SAMPLE = "apksim-testapp-0.104.0.apk"
-SAMPLE_SHA256 = "80fcffdd7bb11915b32da6ffd7709b3d1075af70c5db15ff2884eb5c1cc3f2f5"
-SAMPLE_URL = f"https://github.com/aglose/apksim/releases/download/v0.104.0/{SAMPLE}"
+SAMPLE = "apksim-testapp-0.110.0.apk"
+SAMPLE_SHA256 = "0431bf3f748efd2ac130bde72bf647632b864783bae8e916b032fe4809c66fde"
+SAMPLE_URL = f"https://github.com/aglose/apksim/releases/download/v0.110.0/{SAMPLE}"
 
 
 def main():

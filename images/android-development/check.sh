@@ -58,7 +58,7 @@ reason='x86_64' reject android-run arm.apk
 reason='universal APK' reject android-run bundle.aab
 # A stale file must not be previewed or overwritten.
 mkdir -p "$work/temp-home/APKs"
-touch "$work/temp-home/APKs/apksim-testapp-0.104.0.apk"
+touch "$work/temp-home/APKs/apksim-testapp-0.110.0.apk"
 reason='sample checksum' HOME="$work/temp-home" reject android-run --sample
 
 read -ra command <<< "$(sed -n 's/^command=//p' /etc/uremot/supervisord/apksim.conf)"
