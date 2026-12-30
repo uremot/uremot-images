@@ -12,14 +12,14 @@ APPS = ('uremot-os', 'xfce', 'kde', 'chromium', 'firefox')
 
 
 class PlanTests(unittest.TestCase):
-    def run_script(self, script, *args, repo=REPO, machine='x86_64', success=True):
+    def run_script(self, script, *args, repo=REPO, machine='x86_64', success=True, tools=(), **env):
         with tempfile.TemporaryDirectory() as home:
-            for tool, text in (('docker', 'exit 1'), ('curl', 'exit 1'), ('uname', f'echo {machine}')):
+            for tool, text in {'docker': 'exit 1', 'curl': 'exit 1', 'uname': f'echo {machine}', **dict(tools)}.items():
                 path = Path(home) / tool
                 path.write_text(f'#!/bin/sh\n{text}\n')
                 path.chmod(0o755)
             run = subprocess.run([repo / 'scripts' / script, *args], capture_output=True, text=True, timeout=30,
-                                 env={'HOME': home, 'PATH': f'{home}:{os.environ["PATH"]}'})
+                                 env={'HOME': home, 'PATH': f'{home}:{os.environ["PATH"]}', **env})
         self.assertEqual(run.returncode == 0, success, run.stdout + run.stderr)
         return run.stdout + run.stderr
 
@@ -28,7 +28,7 @@ class PlanTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         repo = Path(directory.name)
-        for folder in ('images', 'scripts', 'examples'):
+        for folder in ('images', 'shared', 'scripts', 'examples'):
             shutil.copytree(REPO / folder, repo / folder, symlinks=True)
         shutil.copy(REPO / 'README.md', repo)
         self.run_script('set-version.sh', '1.2.3', repo=repo)
@@ -77,6 +77,34 @@ class PlanTests(unittest.TestCase):
                 path.write_text(json.dumps({**catalog, **change}))
                 plan = self.run_script('release.sh', '--dry-run', '--version', '1.2.3', repo=repo, success=False)
                 self.assertIn('images/xfce/catalog.json is not valid', plan)
+
+    def test_a_release_is_complete_only_with_the_package_list_of_every_image(self):
+        repo = self.copy()
+        lists = repo / 'lists'
+        args = ('--version', '1.2.3', '--packages', str(lists))
+        docker = '''case $1 in
+            image) echo registry.uremot.com/uremot/any:1.2.3 ;;
+            run) echo "bash 5.2" ;;
+        esac'''
+        publish = {'UREMOT_AGENT_KEY': 'none', 'UREMOT_BIN': 'uremot'}
+
+        for machine in ('x86_64', 'aarch64'):
+            self.run_script('release.sh', *args, repo=repo, machine=machine, tools={'docker': docker, 'uremot': 'exit 0'}, **publish)
+        self.assertEqual(len(list(lists.iterdir())), 15)
+        self.run_script('release.sh', *args, '--check-lists', repo=repo)
+
+        # An image that an earlier run published gets no list from this one, which may have newer packages
+        (lists / 'packages-xfce-1.2.3-amd64.txt').unlink()
+        exists = {'docker': docker, 'uremot': 'echo "refused (artifact_exists)"; exit 1'}
+        self.run_script('release.sh', *args, '--app', 'xfce', repo=repo, tools=exists, **publish)
+        run = self.run_script('release.sh', *args, '--check-lists', repo=repo, success=False)
+        self.assertIn('missing: packages-xfce-1.2.3-amd64.txt.', run)
+
+        # An unreadable list fails the run that published the image, and leaves no empty file behind
+        broken = {'docker': docker.replace('echo "bash 5.2"', 'exit 1'), 'uremot': 'exit 0', 'sleep': 'exit 0'}
+        run = self.run_script('release.sh', *args, '--app', 'xfce', repo=repo, success=False, tools=broken, **publish)
+        self.assertIn('its package list could not be read', run)
+        self.assertFalse((lists / 'packages-xfce-1.2.3-amd64.txt').exists())
 
 
 if __name__ == '__main__':

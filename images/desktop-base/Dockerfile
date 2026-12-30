@@ -29,10 +29,9 @@ RUN set -eux; \
     ln -s /usr/bin/fdfind /usr/local/bin/fd; \
     rm -rf /var/lib/apt/lists/*
 
-# A lock screen asks for the password. sudo doesn't.
+# The desk user has no password: sudo asks for none, and no desktop locks its screen
 RUN set -eux; \
     usermod --append --groups sudo uremot; \
-    echo 'uremot:uremot' | chpasswd; \
     echo '%sudo ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/uremot; \
     chmod 440 /etc/sudoers.d/uremot; \
     visudo --check

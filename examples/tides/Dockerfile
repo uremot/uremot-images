@@ -2,8 +2,8 @@
 ARG BASE_IMAGE=registry.uremot.com/uremot/uremot-os:1.48.0
 FROM $BASE_IMAGE
 
-RUN apt-get update; \
-    apt-get install -y --no-install-recommends python3-pytest; \
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends python3-pytest && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --chown=uremot:uremot index.html tides.py test_tides.py /home/uremot/tides/

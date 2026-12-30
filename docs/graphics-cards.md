@@ -42,7 +42,8 @@ machine where NVIDIA's runtime is the default, even when its owner said no.
 [`entrypoint.sh`](../images/base/rootfs/usr/bin/entrypoint.sh) does two things for the card:
 
 - At the start it adds the desk user to the group of every `/dev/dri` render node and of `/dev/kvm`. The host's group id
-  usually names no group in the container, so it makes one. This must happen before the video program starts.
+  usually names no group in the container, so it makes one. When the id names a group that has nothing to do with
+  devices, the device moves to a group of its own instead. This must happen before the video program starts.
 - As a wrapper, `entrypoint.sh <program>`, it runs the program under `vglrun` when there is a card, and directly when
   there is none. One supervisord file then works on both.
 
