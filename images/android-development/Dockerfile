@@ -1,5 +1,5 @@
 # The published image to build on. build.sh uses the local one instead.
-ARG BASE_IMAGE=registry.uremot.com/uremot/uremot-os:1.47.0
+ARG BASE_IMAGE=registry.uremot.com/uremot/uremot-os:1.48.0
 FROM ghcr.io/aglose/apksim:0.104.0@sha256:f130dfb897398231509a2eff8755ec9fb60ba3500c3db1b468f80ab8d4767bb2 AS simulator
 FROM eclipse-temurin:17-jdk-noble@sha256:e1023fefc4dc08fe5d48911edd23a43534c131cd06565857761a6485c59066c4 AS buildjdk
 FROM $BASE_IMAGE

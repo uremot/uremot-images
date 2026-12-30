@@ -1,5 +1,5 @@
 # The published image to build on. build.sh uses the local one instead.
-ARG BASE_IMAGE=registry.uremot.com/uremot/desktop-base:1.47.0
+ARG BASE_IMAGE=registry.uremot.com/uremot/desktop-base:1.48.0
 FROM $BASE_IMAGE
 
 # gnome-themes-extra has a dark Adwaita for GTK 3.

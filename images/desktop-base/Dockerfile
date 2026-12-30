@@ -2,7 +2,7 @@
 # desktop. Chromium and Firefox show one browser and nothing else, and build on the base.
 #
 # The published image to build on. build.sh uses the local one instead.
-ARG BASE_IMAGE=registry.uremot.com/uremot/base:1.47.0
+ARG BASE_IMAGE=registry.uremot.com/uremot/base:1.48.0
 FROM $BASE_IMAGE
 
 RUN set -eux; \
