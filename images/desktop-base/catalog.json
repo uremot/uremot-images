@@ -1,5 +1,5 @@
 {
   "kind": "base",
   "display_name": "Desktop base",
-  "description": "What UremotOS, XFCE and KDE share, on the runtime base; not an App to launch."
+  "description": "What UremotOS, XFCE and KDE share: Firefox, git, tools and fonts. You can't launch it."
 }
