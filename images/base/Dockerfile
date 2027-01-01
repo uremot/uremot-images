@@ -144,8 +144,7 @@ RUN set -eux; \
         /home/uremot/.local/share/uremot \
         /home/uremot/.local/share/uremot/agent
 
-# Every image keeps its files in two folders, at the paths they have in the image: rootfs/ for root's, home/ for the desk
-# user's. Their modes come from the checkout, which scripts/build.sh sets right first.
+# The files' modes come from the checkout, which scripts/build.sh sets right first
 COPY --chown=root:root images/base/rootfs/ /
 
 # The desk's own `uremot` programs: none yet. `version` says that this desk updates itself, and what its image brings.

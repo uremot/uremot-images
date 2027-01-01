@@ -31,8 +31,8 @@ the clipboard on its own, and cookies end with the browser. Firefox is Debian's 
 saves no passwords or form history.
 
 **Firefox keeps cookies**, on its own desk and on the desktops. Who signs in to a site stays signed in on that desk, also
-after a restart, and everyone who uses the desk can use it. Use a new desk for another person or for pages you don't
-trust.
+after a restart or an update, and everyone who uses the desk can use it. Use a new desk for another person or for pages
+you don't trust.
 
 Uremot's own programs are downloaded by the machine, not by the images. Our scripts check them against
 [our signed release list](../scripts/lib/release-list.mjs).
