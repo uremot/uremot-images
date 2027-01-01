@@ -37,6 +37,11 @@ COPY --chown=uremot:uremot images/uremot-os/home/ /home/uremot/
 # Closed to others, as the base made them. The copy opened them.
 RUN chmod 700 /home/uremot/.local /home/uremot/.local/share
 
+# The author of commits until somebody sets another
+RUN set -eux; \
+    git config --system user.name "Uremot Bot"; \
+    git config --system user.email bot@noreply.uremot.com
+
 # LESS=-FRX keeps pager output on screen
 ENV LC_ALL=C.UTF-8 \
     EDITOR=nvim \

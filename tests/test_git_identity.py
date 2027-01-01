@@ -1,85 +1,88 @@
-"""Commits made on UremotOS have the bot's name or the one given at launch, never the person's own.
-"""
+"""Commits made on UremotOS have the bot's name, the launch's or the person's own, and no start changes the last."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
 
 
-SESSION = Path(__file__).resolve().parents[1] / 'images/uremot-os/rootfs/usr/bin/uremot-os-session'
+IMAGES = Path(__file__).resolve().parents[1] / 'images'
+SESSION = IMAGES / 'uremot-os/rootfs/usr/bin/uremot-os-session'
+BOT = ['Uremot Bot', 'bot@noreply.uremot.com']
+DESK = ['UremotOS', 'instance+12345678@noreply.uremot.com']
+# A real commit, and who made it
+COMMIT = '''#!/bin/bash -e
+git init -q "$REPO"; cd "$REPO"
+git -c commit.gpgsign=false commit -q --allow-empty -m test
+git log -1 --format="%an%n%ae%n%cn%n%ce"
+'''
 
 
 class GitIdentityTests(unittest.TestCase):
-    def commit_from_session(self, overrides, customize=False, locked=False):
-        with tempfile.TemporaryDirectory() as directory:
-            home = Path(directory)
-            bin_dir = home / 'bin'
-            bin_dir.mkdir()
-            for command in ('xset', 'xrdb', 'xsetroot'):
-                (bin_dir / command).write_text('#!/bin/bash\nexit 0\n')
-                (bin_dir / command).chmod(0o755)
-            # Run a real git commit in the desktop's inherited environment.
-            customization = ('git config --global user.name "Session Bot"\n'
-                             'git config --global user.email session@example.com\n') if customize else ''
-            desktop = (
-                '#!/bin/bash -e\n'
-                'git init -q repo\ncd repo\n'
-                + customization +
-                'git -c commit.gpgsign=false commit -q --allow-empty -m test\n'
-                'git log -1 --format="%an%n%ae%n%cn%n%ce"\n'
-                'git config --global user.name\ngit config --global user.email\n')
-            if locked:
-                (home / '.gitconfig.lock').touch()
-                desktop = '#!/bin/bash\necho desktop-started\n'
-            (bin_dir / 'dbus-run-session').write_text(desktop)
-            (bin_dir / 'dbus-run-session').chmod(0o755)
-            env = {'HOME': directory, 'PATH': f'{bin_dir}:/usr/bin:/bin',
-                   'GIT_CONFIG_NOSYSTEM': '1', 'U_CODE': '12345678-abcd', **overrides}
-            result = subprocess.run(['bash', '-e', str(SESSION)], env=env,
-                                    capture_output=True, text=True, timeout=10)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            if locked:
-                self.assertEqual(result.stderr.count('uremot-os: git author'), 2, result.stderr)
-            return result.stdout.splitlines()
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        self.home = root / 'home'
+        self.home.mkdir()
+        bin_dir = root / 'bin'
+        bin_dir.mkdir()
+        for command in ('xset', 'xrdb', 'xsetroot'):
+            (bin_dir / command).write_text('#!/bin/bash\nexit 0\n')
+        (bin_dir / 'dbus-run-session').write_text(COMMIT)
+        for command in bin_dir.iterdir():
+            command.chmod(0o755)
+        # What the image's build writes into /etc/gitconfig
+        system = root / 'gitconfig'
+        build = (IMAGES / 'uremot-os/Dockerfile').read_text()
+        for name, value in re.findall(r'git config --system (\S+) "?([^";\n]+)', build):
+            subprocess.run(['git', 'config', '--file', system, name, value], check=True)
+        self.env = {'HOME': str(self.home), 'PATH': f'{bin_dir}:/usr/bin:/bin', 'GIT_CONFIG_SYSTEM': str(system),
+                    'REPO': str(root / 'repo'), 'U_CODE': '12345678-abcd'}
 
-    def test_default_author_is_bot_with_or_without_originator(self):
-        for originator in ({}, {'UREMOT_AGENT_ORIGINATOR_NAME': 'Person',
-                                'UREMOT_AGENT_ORIGINATOR_EMAIL': 'person@example.com'}):
-            with self.subTest(originator=bool(originator)):
-                self.assertEqual(self.commit_from_session(originator), [
-                    'Uremot Bot', 'bot@noreply.uremot.com',
-                    'UremotOS', 'instance+12345678@noreply.uremot.com',
-                    'Uremot Bot', 'bot@noreply.uremot.com'])
+    def commit(self, launch, where):
+        entrypoint = (IMAGES / 'base/rootfs/usr/bin/entrypoint.sh').read_text()
+        start = entrypoint[entrypoint.index('# The author of commits'):entrypoint.index('# Start all services')]
+        run = subprocess.run(['bash', '-ec', start + where], env=self.env | launch, capture_output=True, text=True,
+                             timeout=10)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return run.stdout.splitlines()
+
+    def commit_on_the_desktop(self, launch):
+        return self.commit(launch, f'exec bash -e "{SESSION}"')
+
+    def test_the_default_author_is_the_bot(self):
+        self.assertEqual(self.commit_on_the_desktop({}), BOT + DESK)
 
     def test_launch_override_changes_author_and_keeps_instance_committer(self):
-        self.assertEqual(self.commit_from_session({
+        self.assertEqual(self.commit_on_the_desktop({
             'GIT_AUTHOR_NAME': 'uremot[bot]',
             'GIT_AUTHOR_EMAIL': '329723128+uremot[bot]@users.noreply.github.com',
-            'UREMOT_AGENT_ORIGINATOR_NAME': 'Person',
-            'UREMOT_AGENT_ORIGINATOR_EMAIL': 'person@example.com',
-        }), ['uremot[bot]', '329723128+uremot[bot]@users.noreply.github.com',
-             'UremotOS', 'instance+12345678@noreply.uremot.com',
-             'uremot[bot]', '329723128+uremot[bot]@users.noreply.github.com'])
+        }), ['uremot[bot]', '329723128+uremot[bot]@users.noreply.github.com'] + DESK)
 
     def test_empty_and_partial_overrides_fall_back_per_field(self):
-        for overrides, author in [
-            ({'GIT_AUTHOR_NAME': '', 'GIT_AUTHOR_EMAIL': ''},
-             ['Uremot Bot', 'bot@noreply.uremot.com']),
-            ({'GIT_AUTHOR_NAME': 'Custom Bot'}, ['Custom Bot', 'bot@noreply.uremot.com']),
-            ({'GIT_AUTHOR_EMAIL': 'bot@example.com'}, ['Uremot Bot', 'bot@example.com']),
+        for launch, author in [
+            ({'GIT_AUTHOR_NAME': '', 'GIT_AUTHOR_EMAIL': ''}, BOT),
+            ({'GIT_AUTHOR_NAME': 'Custom Bot'}, ['Custom Bot', BOT[1]]),
+            ({'GIT_AUTHOR_EMAIL': 'bot@example.com'}, [BOT[0], 'bot@example.com']),
         ]:
-            with self.subTest(overrides=overrides):
-                self.assertEqual(self.commit_from_session(overrides),
-                                 author + ['UremotOS', 'instance+12345678@noreply.uremot.com'] + author)
+            with self.subTest(launch=launch):
+                self.assertEqual(self.commit_on_the_desktop(launch), author + DESK)
 
-    def test_default_allows_git_config_customization_during_the_session(self):
-        self.assertEqual(self.commit_from_session({}, customize=True), [
-            'Session Bot', 'session@example.com',
-            'UremotOS', 'instance+12345678@noreply.uremot.com',
-            'Session Bot', 'session@example.com'])
+    def test_a_start_leaves_the_persons_own_name_alone(self):
+        settings = self.home / '.gitconfig'
+        own = '[user]\n\tname = Ada Person\n\temail = ada@example.com\n'
+        settings.write_text(own)
+        self.assertEqual(self.commit_on_the_desktop({}), ['Ada Person', 'ada@example.com'] + DESK)
+        self.assertEqual(settings.read_text(), own)
 
-    def test_failed_git_config_writes_warn_and_still_start_the_desktop(self):
-        self.assertEqual(self.commit_from_session({}, locked=True), ['desktop-started'])
+    def test_the_launchs_author_is_the_committer_outside_the_desktop(self):
+        # An agent's own terminal doesn't come from the desktop, and git refuses a commit without a committer.
+        launch = {'GIT_AUTHOR_NAME': 'Custom Bot', 'GIT_AUTHOR_EMAIL': 'bot@example.com'}
+        xfce = {'GIT_CONFIG_SYSTEM': '/dev/null'}  # it has no default author
+        self.assertEqual(self.commit(launch | xfce, COMMIT), list(launch.values()) * 2)
+        self.assertEqual(self.commit({}, COMMIT), BOT * 2)
+        self.assertEqual(self.commit({'GIT_AUTHOR_NAME': '', 'GIT_AUTHOR_EMAIL': ''}, COMMIT), BOT * 2)
 
 
 if __name__ == '__main__':

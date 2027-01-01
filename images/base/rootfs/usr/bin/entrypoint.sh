@@ -61,5 +61,12 @@ elif [ -e /opt/uremot/desk-programs.json ] || [ -e /usr/local/lib/uremot/program
         echo "The desk updater's step at this start did not end well; starting as selected"
 fi
 
+# The author of commits, when the launch names one, is their committer too. git doesn't take one from the other, and it
+# refuses an empty one.
+[[ -n "${GIT_AUTHOR_NAME:-}" ]] || unset GIT_AUTHOR_NAME
+[[ -n "${GIT_AUTHOR_EMAIL:-}" ]] || unset GIT_AUTHOR_EMAIL
+[[ ! -v GIT_AUTHOR_NAME ]] || export GIT_COMMITTER_NAME="${GIT_COMMITTER_NAME:-$GIT_AUTHOR_NAME}"
+[[ ! -v GIT_AUTHOR_EMAIL ]] || export GIT_COMMITTER_EMAIL="${GIT_COMMITTER_EMAIL:-$GIT_AUTHOR_EMAIL}"
+
 # Start all services
 exec /usr/bin/supervisord -c /etc/uremot/supervisord.conf
