@@ -16,6 +16,20 @@ agent, and Playwright MCP's browser tools (`playwright`), a Chromium shown on th
 does; it uses them for web pages instead of screenshots. A harness you start by hand gets no Uremot door and no Uremot
 tools.
 
+## Change the desktop's settings
+
+Ours are in `/etc`. Yours go in the home folder and win over them.
+
+- **bash and rofi (Search)** read ours first, so yours need only what differs: `~/.bashrc` and
+  `~/.config/rofi/config.rasi`.
+- **i3, Alacritty, Neovim, tmux, polybar (the bar) and dunst (the notifications)** read only yours once there is one.
+  If there is none, copy our folder and change the copy: `cp -rn /etc/xdg/i3 ~/.config/`. The others are `alacritty`,
+  `nvim`, `tmux`, `polybar` and `dunst`. For Neovim, yours is an `init.vim` or an `init.lua`, never both.
+- **To see a change**, open the program again. For i3, the bar and the notifications, press `Alt + Shift + r` or run
+  `i3-msg restart`. Your windows stay open. In tmux, press `Ctrl + b`, then `r`.
+- **A desk made with version 1.49 or older** may have copies of ours in its home folder, and those win. Delete a copy to
+  get the current one.
+
 ## Credentials
 
 The image holds no credential. A tool asks the platform at the moment of use, through `uremot var`,
@@ -25,8 +39,7 @@ says how it is used; read it first.
 
 - **git** needs nothing from you. `/etc/gitconfig` points the credential helper at the platform for every
   host, so `git push`, `git clone` of a private repository and `git fetch` get a credential for that one
-  repository as they run, on any host a grant covers. Use https URLs; there is no ssh key here. The default
-  commit author is `Uremot Bot <bot@noreply.uremot.com>`; the committer is the Instance.
+  repository as they run, on any host a grant covers. Use https URLs; there is no ssh key here.
 - **Anything else** takes `uremot var get NAME` into one process, nothing exported for the session:
   `SOME_TOKEN=$(uremot var get NAME) some-tool ...`, where `NAME` is the grant's name from
   `uremot var list`.
@@ -40,8 +53,7 @@ checked on every invocation. A derived image's existing CLI is used directly, an
 
 ## Optional App variables
 
-Set `GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL` at launch to customize the commit author for your person or
-organization. Each nonempty value overrides its default independently; omitted or empty values use `Uremot Bot`
-and `bot@noreply.uremot.com`. The desktop writes this identity to global git config at each start. Without launch
-overrides, you can also customize it with `git config` during the session. The committer remains
-`UremotOS <instance+INSTANCE_PREFIX@noreply.uremot.com>`.
+`GIT_AUTHOR_NAME` and `GIT_AUTHOR_EMAIL`, set at launch, are the author of every commit on the desk. What the launch
+leaves out comes from `git config --global user.name` and `user.email`, or is `Uremot Bot <bot@noreply.uremot.com>`.
+The committer is the same in a hired agent's own commands, and `UremotOS <instance+INSTANCE_PREFIX@noreply.uremot.com>`
+in the desktop's terminals.

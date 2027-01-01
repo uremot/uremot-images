@@ -94,9 +94,7 @@ WebKit, so its pages can differ from a phone's, and Flutter apps draw on the CPU
 calls can differ from hardware. Verify release builds, device features, graphics and performance on
 real devices.
 
-Before switching App versions, back up projects, uncommitted work, keys and artifacts. Check versions
-with `get_app`, stop the Instance, wait for stopped and use `restart_instance` with the chosen version.
-Files outside retained storage can be lost. Run `android-doctor` and reinstall missing SDK packages.
-Rolling the image back cannot recover lost files.
+To change the App version, stop the Instance, wait for stopped and use `restart_instance` with one that `get_app`
+lists. The tool says what the desk keeps. Then run `android-doctor`, which says whether the SDK is complete.
 
 Android is a trademark of Google LLC.

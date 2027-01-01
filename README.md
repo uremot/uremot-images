@@ -80,7 +80,7 @@ scripts/check.sh --app xfce    # start a desk of it, check it and take a screens
 
 | Folder | What it holds |
 | --- | --- |
-| [`images/`](images) | One folder per image. `rootfs/` and `home/` hold its files at the paths they have in the image |
+| [`images/`](images) | One folder per image. `rootfs/` holds its files at the paths they have in the image |
 | [`shared/`](shared) | Settings that several images use: Firefox's, and the browser desks' window manager |
 | [`examples/`](examples) | A project with its own desk, to copy |
 | [`scripts/`](scripts) | Build, check and release |

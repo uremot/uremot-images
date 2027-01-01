@@ -1,6 +1,6 @@
 #!/bin/sh -e
 
-# Opens the window with the keys, or closes it if open. Alt+/ and the bar's `?` both call this. i3.config finds the
+# Opens the window with the keys, or closes it if open. Alt+/ and the bar's `?` both call this. i3's config finds the
 # window by its title.
 title="Help -- keybindings"
 if i3-msg -t get_tree 2>/dev/null | jq -e --arg t "$title" '[.. | objects | select(.name? == $t)] | length > 0' >/dev/null 2>&1; then
@@ -20,4 +20,4 @@ fi
 # fits on one screen: this window would close at once.
 exec env LESS= alacritty --title "$title" \
     -o window.dimensions.columns=74 -o "window.dimensions.lines=$lines" \
-    -e less -R -~ "$HOME/.local/share/uremot-os/help.txt"
+    -e less -R -~ /usr/share/uremot-os/help.txt

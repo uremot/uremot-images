@@ -17,8 +17,10 @@ A pull request runs all three on x86-64 and arm64, and keeps the screenshots.
 
 ## Where a change goes
 
-- **A file in an image** is in that image's `rootfs/`, or in `home/` when it belongs to the desk user, at the path it has
-  in the image. A file that several images use is in `shared/`.
+- **A file in an image** is in that image's `rootfs/`, at the path it has in the image. A file that several images use
+  is in `shared/`.
+- **Settings** go to a system folder such as `/etc/xdg`, never to the home folder. It belongs to whoever uses the desk,
+  and no update changes it.
 - **A file that is only needed while building** is in the image's `build/` folder.
 - **What agents should know** about an image is in its `UREMOT.md`. Change it with the image.
 - **How a desk looks** follows [docs/design.md](docs/design.md).

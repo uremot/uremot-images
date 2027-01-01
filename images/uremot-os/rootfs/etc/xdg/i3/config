@@ -41,7 +41,7 @@ hide_edge_borders none
 gaps inner 16
 gaps outer 4
 # the floating bar's room: 12px above it, its 40px, 16px below, the inner gap
-# counted in (polybar.ini)
+# counted in (polybar's config.ini)
 gaps top 52
 smart_gaps off
 
@@ -51,10 +51,7 @@ mouse_warping none
 focus_on_window_activation focus
 popup_during_fullscreen smart
 
-# The `text` column is the titlebar label, so it is read, not decoration:
-# unfocused is $fg and not $muted because a dim label on an unfocused window is
-# exactly the one a reader is trying to identify. Focus is carried by the filled
-# accent bar and does not need the label dimmed to make its point.
+# An unfocused title is $fg, not $muted: it's the one that a reader looks for. The tint and the frame show the focus.
 #                       border   background  text   indicator  child_border
 client.focused          $accent  $tint       $fg    $accent    $accent
 client.focused_inactive $border  $surface2   $fg    $border    $border
@@ -92,7 +89,7 @@ for_window [window_type="menu"] floating enable
 for_window [window_type="splash"] floating enable
 for_window [class="Firefox-esr" window_type="dialog"] floating enable
 
-# help.sh sizes the window to help.txt in columns and rows, capped to the
+# uremot-os-help sizes the window to help.txt in columns and rows, capped to the
 # workspace; `move position center` centres it on the workspace, clear of the bar.
 for_window [title="^Help -- keybindings$"] floating enable, move position center
 

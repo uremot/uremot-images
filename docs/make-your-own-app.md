@@ -38,8 +38,16 @@ Your AI can do all of this: in your project, ask it to put the project on Uremot
 - **What root runs must be root's.** Copy such files with `--chown=root:root`, and end with
   `RUN /usr/local/lib/uremot/check-boot-paths`, which fails the build if the desk user could change one.
   [Security](security.md) says why.
+- **Put programs in `/opt` or `/usr/local`, and settings in `/etc`**, where ours are. There a newer version of your App
+  replaces them. What the image has in the home folder, `/home/uremot`, reaches a desk once, when it's made. From then
+  on it belongs to whoever uses the desk, and no update changes it. The project's folder may go there, as in the
+  example: in a git checkout, `git pull` renews it.
+- **On [`xfce`](../images/xfce), the panel's and the terminal's settings** are `xfce4-panel.xml` and
+  `xfce4-terminal.xml` in `/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/`. Change those. XFCE no longer reads
+  `panel/default.xml` and `terminal/terminalrc` in `~/.config/xfce4`.
 - **Keep the desk user's folders out of `PATH`.** Put them in `UREMOT_DESK_PATH`, for example
-  `ENV UREMOT_DESK_PATH=/home/uremot/.cargo/bin:$PATH`. Everything the desk user runs gets that one.
+  `ENV UREMOT_DESK_PATH=/home/uremot/.local/bin:$PATH` for what somebody installs there with `pipx` or `uv`. Everything
+  the desk user runs gets that one.
 - **`COPY --chmod=644` also gives 644 to a folder it creates**, and then only root can open it. Create the folder first,
   with `RUN install -d`.
 - **Put no key, token or password in the image.** Give them to the desk when it starts, as
