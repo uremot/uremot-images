@@ -14,7 +14,10 @@ set -euo pipefail
 #   - the desktop or browser must run in the home folder, where the terminals and file dialogs it opens then start;
 #   - no account may have a password: every desk of an image would have the same one, and the images are public;
 #   - lib/check-agent-runtime.sh must pass, as the desk user;
-#   - the image's own check.sh must pass, if it has one, in a second container.
+#   - the image must have no file of ours in the home folder, where no update would reach it;
+#   - after a kill, a second container on the same home folder, as an update makes one, must show the same windows and
+#     leave the person's files as they are;
+#   - the image's own check.sh must pass, if it has one, in a container of its own.
 #
 # Usage: scripts/check.sh [--app <apps>] [--out <dir>] [--tag <tag>]
 #
@@ -55,7 +58,7 @@ cleanup() {
     local desks
     desks=$(docker ps -aq --filter "label=$RUN_LABEL")
     # shellcheck disable=SC2086
-    [ -z "$desks" ] || docker rm -f $desks >/dev/null
+    [ -z "$desks" ] || docker rm -f -v $desks >/dev/null
     rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -100,9 +103,7 @@ main() {
 check_app() {
     local app="$1" programs="$2" image desk first last own colours keys unreadable session folder passwords
     image="$REGISTRY/$app:$TAG"
-    desk=$(docker create --pull never --label "$RUN_LABEL" --shm-size 1g "$image")
-    docker cp -q "$programs/." "$desk:/opt/uremot"
-    docker start "$desk" >/dev/null
+    desk=$(start_desk "$image" "$programs" --volume=/home/uremot)
 
     first=$(wait_for "$desk" running_programs) || { report "$desk"; return 1; }
     wait_for "$desk" drawn_screen "$app" >/dev/null || { report "$desk"; return 1; }
@@ -142,12 +143,70 @@ check_app() {
         return 1
     fi
     docker exec -i --user uremot "$desk" /bin/sh -s -- "$CLIENT_VERSION" <"$LIB/check-agent-runtime.sh"
+    check_home_folder "$app" "$image" "$programs" "$desk"
 
     own="$ROOT_DIR/images/$app/check.sh"
     if [ -f "$own" ]; then
         docker run --pull never --rm -i --label "$RUN_LABEL" --user uremot --entrypoint /bin/bash "$image" -s <"$own"
     fi
     echo "screen of $colours colours"
+}
+
+# Nothing of ours may be in the home folder, and a start must neither need nor change what is there. The second
+# container is the one after an update. The first is killed, so that a browser leaves its lock.
+check_home_folder() {
+    local app="$1" image="$2" programs="$3" desk="$4" ours windows files
+    # KDE writes its look there at its first start anyway, and Chromium reads its file for a new profile only
+    if [ "$app" != kde ] && [ "$app" != chromium ]; then
+        ours=$(ours_in_home "$image")
+        if [ -n "$ours" ]; then
+            printf 'No update reaches these files in the home folder. They belong in /etc or /usr/share:\n%s\n' "$ours"
+            return 1
+        fi
+    fi
+
+    windows=$(window_sizes "$desk")
+    docker exec --user uremot "$desk" sh -c 'cd /home/uremot &&
+        printf "[user]\n\tname = A Person\n" >.gitconfig && echo "# mine" >>.bashrc'
+    files=$(persons_files "$desk")
+    docker kill "$desk" >/dev/null
+    desk=$(start_desk "$image" "$programs" --volumes-from="$desk")
+    if ! wait_for "$desk" running_programs >/dev/null || ! wait_for "$desk" has_windows "$windows"; then
+        printf 'The second container has other windows. First:\n%s\nSecond:\n%s\n' "$windows" "$(window_sizes "$desk")"
+        drawn_screen "$desk" "$app-second" >/dev/null || true
+        report "$desk"
+        return 1
+    fi
+    diff <(echo "$files") <(persons_files "$desk") || { echo "A start changed a file of the person"; return 1; }
+}
+
+# Starts a desk of an image as a Uremot machine does. The last argument puts its home folder on a volume. The host name
+# is always the same, or a browser takes the lock in its profile for another computer's.
+start_desk() {
+    local desk
+    desk=$(docker create --pull never --label "$RUN_LABEL" --shm-size 1g --hostname desk "$3" "$1") &&
+        docker cp -q "$2/." "$desk:/opt/uremot" && docker start "$desk" >/dev/null && echo "$desk"
+}
+
+# What an image has in the home folder beside empty files and Debian's own.
+ours_in_home() {
+    docker run --pull never --rm --label "$RUN_LABEL" --entrypoint /bin/sh "$1" -c '
+        cd /home/uremot && find . ! -type d ! -empty | while read -r file; do
+            cmp -s "$file" "/etc/skel/$file" || echo "$file"
+        done'
+}
+
+persons_files() {
+    docker exec "$1" tail -n +1 /home/uremot/.gitconfig /home/uremot/.bashrc
+}
+
+# Their number alone wouldn't do: a browser that can't open its profile shows one window too, a small dialog.
+window_sizes() {
+    docker exec --user uremot "$1" xdotool search --onlyvisible --name . getwindowgeometry %@ | grep Geometry | sort
+}
+
+has_windows() {
+    [ "$(window_sizes "$1")" = "$2" ]
 }
 
 # Repeats a check of the desk until it holds, for as long as a desk may take.
