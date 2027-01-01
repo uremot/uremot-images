@@ -7,7 +7,7 @@
 #   uremot-agent-window click       the bar's mark: the window on a desk with an agent, else the menu
 #   uremot-agent-window menu        search, terminal, browser, keys, and what this desk is
 #   uremot-agent-window bar         the bar's label: the mark with the state in its cursor block, and the state in words.
-#                                   The mark alone on a desk with no agent. The colours come from polybar.ini, as
+#                                   The mark alone on a desk with no agent. The colours come from polybar's config, as
 #                                   variables.
 #   uremot-agent-window bar --tail  the same, one line at every change
 set -u

@@ -22,7 +22,7 @@ def rgb(hex_colour):
 
 class DeskTerminals(unittest.TestCase):
     def setUp(self):
-        colours = tomllib.loads((IMAGES / 'uremot-os/home/.config/alacritty/alacritty.toml').read_text())['colors']
+        colours = tomllib.loads((IMAGES / 'uremot-os/rootfs/etc/xdg/alacritty/alacritty.toml').read_text())['colors']
         self.normal = [colours['normal'][name] for name in NAMES]
         self.bright = [colours['bright'][name] for name in NAMES]
         self.background = colours['primary']['background']

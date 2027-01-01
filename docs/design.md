@@ -19,7 +19,7 @@ UremotOS, XFCE and KDE share their fonts, icons and terminal colours:
 | Interface | [Geist](https://vercel.com/font) |
 | Terminal | JetBrains Mono, with FreeMono for the symbols it lacks |
 | Icons | Papirus |
-| Terminal colours | [UremotOS's](../images/uremot-os/home/.config/alacritty/alacritty.toml). A test fails when another desktop's differ |
+| Terminal colours | [UremotOS's](../images/uremot-os/rootfs/etc/xdg/alacritty/alacritty.toml). A test fails when another desktop's differ |
 
 Fonts are chosen in
 [`59-uremot-fonts.conf`](../images/desktop-base/rootfs/etc/fonts/conf.d/59-uremot-fonts.conf). fontconfig reads its files

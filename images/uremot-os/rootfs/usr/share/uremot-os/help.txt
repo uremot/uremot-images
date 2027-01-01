@@ -8,7 +8,7 @@
     Alt + d               launcher (type a name, press Enter)
     Alt + g               agent window (open / close)
     Alt + /               this help
-    Print                 screenshot to the clipboard (Shift + Print: a region)
+    Print                 screenshot to the clipboard (Shift: a region)
     Alt + Shift + q       close the focused window
 
   MOVE AROUND

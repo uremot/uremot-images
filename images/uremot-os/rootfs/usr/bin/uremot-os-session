@@ -9,7 +9,9 @@ for _ in $(seq 1 50); do
 done
 timeout 1 xset q >/dev/null 2>&1 || echo "uremot-os: X did not answer (10 s to a minute); starting the session anyway" >&2
 
-timeout 5 xrdb -merge "$HOME/.Xresources"
+timeout 5 xrdb -merge /etc/X11/Xresources/uremot-os
+# The person's own, if they have any. A mistake in it must not keep the desk from starting.
+[ ! -f "$HOME/.Xresources" ] || timeout 5 xrdb -merge "$HOME/.Xresources" || true
 timeout 5 xsetroot -solid "#0e1112"
 timeout 5 xsetroot -cursor_name left_ptr
 # the dummy driver has no DPMS; `s off` is the one that matters
@@ -19,6 +21,13 @@ timeout 5 xset s noblank || true
 
 # supervisord starts this from /, and every window i3 opens inherits the cwd
 cd "$HOME"
+
+# Our .bashrc before 1.49 put whole commands into the window's title, with the secrets in them. No update changes a home
+# folder, so a desk from then still has it. This puts `:` in place of the line that did it, and changes nothing else.
+# Without -a, grep prints nothing for a file with a NUL byte, and the line would stay.
+leak='trap '\''if [ -t 1 ]; then printf "\033]0;%s\007" "$BASH_COMMAND"; fi'\'' DEBUG'
+swap=$(grep -anxF -- "$leak" .bashrc 2>/dev/null | sed 's/:.*/s|.*|:|/') || true
+[ -z "$swap" ] || sed -i --follow-symlinks "$swap" .bashrc || true
 
 # git never asks on the terminal, and the committer is always the desk
 export GIT_TERMINAL_PROMPT=0

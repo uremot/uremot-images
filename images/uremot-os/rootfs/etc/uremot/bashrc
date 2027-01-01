@@ -1,0 +1,47 @@
+# The shell's settings for everybody on this desk. /etc/bash.bashrc ends with this file, and a person's own ~/.bashrc is
+# read after it.
+#
+# The window's title is its folder, or the program that runs. Those are what tells two terminals apart in a screenshot:
+# the user and the host are the same in all of them.
+#
+# The prompt has two lines, and the second is only the sign. A short bright line with nothing else on it separates one
+# command from the output before it.
+
+shopt -s checkwinsize histappend
+# No HISTFILESIZE: bash cuts the history file as soon as it's set, before the person's own value is read
+HISTSIZE=20000
+HISTCONTROL=ignoreboth
+
+# No aliases: they would make a person's own `ls() {` a syntax error. And `function`, or an alias of theirs would do the
+# same to these lines when this file is read again.
+function ls { command ls --color=auto "$@"; }
+function grep { command grep --color=auto "$@"; }
+
+# Tab completion. Debian has this in ~/.bashrc, which is empty here.
+. /usr/share/bash-completion/bash_completion
+
+# Colours are written as truecolor rather than as ANSI indices on purpose: the
+# prompt is chrome, not program output, and it should not move when a program
+# changes the palette. They are the same tokens the rest of the desktop uses:
+# `accent` for who, `fg` for where, `accent` again for the sigil.
+__uremot_id='\[\e[38;2;0;184;219m\]\u@\h \[\e[38;2;216;221;223m\]\w\[\e[0m\]'
+__uremot_title='\[\e]0;\w\a\]'
+
+PS1="${__uremot_title}${__uremot_id}"'\n\[\e[38;2;0;184;219m\]\$\[\e[0m\] '
+
+# While a program runs, the title is its name; the escape in PS1 puts the folder back at the next prompt. The name only,
+# since a command's arguments and variables can hold a secret, and the title is in every screenshot. What isn't a
+# command that bash knows, such as `TOKEN=...`, leaves the title alone. So does every command under a prompt of the
+# person's own, which has no such escape, and a line of their ~/.bashrc, where FUNCNAME ends with `source`.
+#
+# bash runs a DEBUG trap for no function or subshell, so completion and `$(...)` never set the title. The test for a
+# terminal is needed: `bash -ic ...` into a pipe is interactive too, and would print the escape as text. `$_` is passed
+# on because bash sets it to the trap's own last word.
+__uremot_title_program() {
+    [[ ${FUNCNAME[-1]} != source && $PS1 == *"$__uremot_title"* ]] || return 0
+    local program=${BASH_COMMAND%%[[:space:]]*}
+    if [ -t 1 ] && type -t -- "$program" >/dev/null; then
+        printf '\033]0;%s\007' "${program##*/}"
+    fi
+}
+trap '__uremot_title_program "$_"' DEBUG

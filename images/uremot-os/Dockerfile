@@ -33,9 +33,11 @@ RUN set -eux; \
 RUN --mount=type=bind,source=images/uremot-os/build,target=/build /build/desktop-assets.sh /build/mark-font.py
 
 COPY --chown=root:root images/uremot-os/rootfs/ /
-COPY --chown=uremot:uremot images/uremot-os/home/ /home/uremot/
-# Closed to others, as the base made them. The copy opened them.
-RUN chmod 700 /home/uremot/.local /home/uremot/.local/share
+# Our shell settings come after Debian's. Its ~/.bashrc would set its own prompt over them, so the home folder has an
+# empty one: installers such as nvm's add their line only to a file that is there.
+RUN set -eux; \
+    echo '. /etc/uremot/bashrc' >> /etc/bash.bashrc; \
+    : > /home/uremot/.bashrc
 
 # The author of commits until somebody sets another
 RUN set -eux; \
