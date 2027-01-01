@@ -4,6 +4,7 @@ from configparser import RawConfigParser
 from pathlib import Path
 import tomllib
 import unittest
+from xml.etree import ElementTree
 
 IMAGES = Path(__file__).resolve().parents[1] / 'images'
 NAMES = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white']
@@ -30,11 +31,12 @@ class DeskTerminals(unittest.TestCase):
         self.cursor = colours['cursor']['cursor']
 
     def test_xfce4_terminal_is_uremotos_terminal(self):
-        config = ini(IMAGES / 'xfce/home/.config/xfce4/terminal/terminalrc')['Configuration']
-        self.assertEqual(config['ColorPalette'].split(';'), self.normal + self.bright)
-        self.assertEqual((config['ColorBackground'], config['ColorForeground'], config['ColorCursor']),
+        channel = IMAGES / 'xfce/rootfs/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml'
+        config = {value.get('name'): value.get('value') for value in ElementTree.parse(channel).iter('property')}
+        self.assertEqual(config['color-palette'].split(';'), self.normal + self.bright)
+        self.assertEqual((config['color-background'], config['color-foreground'], config['color-cursor']),
                          (self.background, self.foreground, self.cursor))
-        self.assertTrue(config['FontName'].startswith('JetBrains Mono '))
+        self.assertTrue(config['font-name'].startswith('JetBrains Mono '))
 
     def test_konsole_is_uremotos_terminal_by_default(self):
         scheme = ini(IMAGES / 'kde/home/.local/share/konsole/Uremot.colorscheme')

@@ -1,0 +1,19 @@
+<?xml version="1.1" encoding="UTF-8"?>
+<!-- UremotOS's terminal colours in xfce4-terminal's form. The reasons are in UremotOS's alacritty.toml, and
+     tests/test_desk_terminals.py fails when the two differ. -->
+<channel name="xfce4-terminal" version="1.0">
+  <property name="font-name" type="string" value="JetBrains Mono 13"/>
+  <property name="font-use-system" type="bool" value="false"/>
+  <property name="color-foreground" type="string" value="#d8dddf"/>
+  <property name="color-background" type="string" value="#0e1112"/>
+  <property name="color-cursor" type="string" value="#00b8db"/>
+  <property name="color-cursor-foreground" type="string" value="#0e1112"/>
+  <property name="color-cursor-use-default" type="bool" value="false"/>
+  <property name="color-use-theme" type="bool" value="false"/>
+  <property name="color-bold-use-default" type="bool" value="true"/>
+  <property name="color-palette" type="string" value="#323a3f;#fe675d;#6ccd71;#e0c779;#4093e1;#8b51d9;#77cde1;#d8dddf;#3f484c;#fe7d71;#7bdc7f;#efd687;#4fa1f0;#9960e9;#86dcf0;#eff2f4"/>
+  <property name="misc-cursor-blinks" type="bool" value="false"/>
+  <property name="misc-cursor-shape" type="string" value="TERMINAL_CURSOR_SHAPE_BLOCK"/>
+  <property name="scrolling-lines" type="uint" value="20000"/>
+  <property name="misc-menubar-default" type="bool" value="false"/>
+</channel>

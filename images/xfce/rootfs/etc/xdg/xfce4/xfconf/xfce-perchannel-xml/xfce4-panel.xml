@@ -1,7 +1,7 @@
 <?xml version="1.1" encoding="UTF-8"?>
 <!-- The Uremot look's one panel, at the top in UremotOS's bar colour (#151d20): the menu, the terminal, the files and
-     the browser, the open windows, the clock. XFCE copies this into the desk user's settings at its first start
-     (xfce4/panel/default.xml). -->
+     the browser, the open windows, the clock. Not in xfce4/panel/default.xml: XFCE copies that into the home folder at
+     the first start, where no later change of ours reaches it. -->
 <channel name="xfce4-panel" version="1.0">
   <property name="configver" type="int" value="2"/>
   <property name="panels" type="array">
